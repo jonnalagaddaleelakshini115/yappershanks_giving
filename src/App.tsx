@@ -160,7 +160,7 @@ export default function App() {
   useEffect(() => saveNotes(notes), [notes]);
   useEffect(() => saveUserStates(states), [states]);
 
-  /* ---------- initial Supabase hydrate (syncs empty/cleared tables too) ---------- */
+  /* ---------- initial Supabase hydrate ---------- */
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -472,7 +472,7 @@ export default function App() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-24 pt-6">
-          {/* ================= WELCOME (Logo Removed) ================= */}
+          {/* ================= WELCOME (No Logo) ================= */}
           {screen === "welcome" && (
             <section className="grid min-h-[calc(100dvh-230px)] place-items-center py-4">
               <div className="w-full max-w-md">
@@ -1149,7 +1149,7 @@ export default function App() {
                 </div>
               )}
 
-              {/* ---------- INBOX VIEW (Demo/Dummy Letters Removed) ---------- */}
+              {/* ---------- INBOX VIEW ---------- */}
               {view === "inbox" && (
                 <div className="mt-8 grid items-start gap-8 lg:grid-cols-[400px_1fr]">
                   <div className="text-center lg:sticky lg:top-6">
