@@ -1052,28 +1052,27 @@ export default function App() {
                       >
                         <ArrowLeft size={16} /> Back to all Yappers
                       </button>
-                      <div className="stationery mt-3 p-6 sm:p-7">
-                        <div className="text-center">
-                          <span className="font-hand block text-[38px] font-bold leading-tight text-accent">
-                            {titleCase(composeRecipient)}
-                          </span>
-                        </div>
-                        <textarea
-                          ref={textareaRef}
-                          value={message}
-                          onChange={(e) => handleMessageChange(e.target.value)}
-                          maxLength={MAX_CHARS}
-                          placeholder="Dear secret yapper, you are…"
-                          className="font-hand stationery-input mt-2 min-h-[220px] w-full resize-y bg-transparent px-1.5 text-[27px] leading-[34px] text-ink outline-none placeholder:text-muted/70"
-                          aria-label="Your anonymous message"
-                        />
-                        <div
-                          className={cn(
-                            "text-right text-xs font-semibold",
-                            wordCount > MAX_WORDS - 100 ? "text-accent" : "text-muted",
-                          )}
-                        >
-                          {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} words
+                      <div className="mt-3">
+                        <div className="letterhead-page letterhead-compose">
+                          <div className="letterhead-compose-content">
+                            <textarea
+                              ref={textareaRef}
+                              value={message}
+                              onChange={(e) => handleMessageChange(e.target.value)}
+                              maxLength={MAX_CHARS}
+                              placeholder={`Dear ${titleCase(composeRecipient)},`}
+                              className="font-hand min-h-[230px] w-full resize-none bg-transparent px-1 text-[24px] leading-[32px] text-ink outline-none placeholder:text-accent/65"
+                              aria-label="Your anonymous message"
+                            />
+                            <div
+                              className={cn(
+                                "text-right text-xs font-semibold",
+                                wordCount > MAX_WORDS - 100 ? "text-accent" : "text-muted",
+                              )}
+                            >
+                              {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} words
+                            </div>
+                          </div>
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {[

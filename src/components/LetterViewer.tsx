@@ -1,21 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  CakeSlice,
   ChevronLeft,
   ChevronRight,
-  Coffee,
   Download,
-  Feather,
-  Leaf,
-  Mail,
-  Stamp,
-  Tag,
-  type LucideIcon,
 } from "lucide-react";
-import { STAMPS, titleCase, type Note } from "@/config";
+import { titleCase, type Note } from "@/config";
 import { cn } from "@/lib/cn";
-
-const STAMP_ICONS: LucideIcon[] = [Feather, CakeSlice, Coffee, Leaf, Tag, Stamp];
 
 interface LetterViewerProps {
   note: Note;
@@ -28,7 +18,7 @@ interface LetterViewerProps {
   onSaved: () => void;
 }
 
-function downloadCard(note: Note, user: string, index: number, stampEmoji: string) {
+async function downloadCard(note: Note, user: string, index: number) {
   const W = 1080;
   const H = 1350;
   const cv = document.createElement("canvas");
@@ -36,73 +26,33 @@ function downloadCard(note: Note, user: string, index: number, stampEmoji: strin
   cv.height = H;
   const ctx = cv.getContext("2d");
   if (!ctx) return;
-  const stamp = STAMPS[note.stamp % STAMPS.length];
-
-  const grad = ctx.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, "#FFFDF7");
-  grad.addColorStop(1, "#F7ECD4");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#7A1E2B";
-  ctx.lineWidth = 10;
-  ctx.strokeRect(36, 36, W - 72, H - 72);
-  ctx.strokeStyle = "rgba(122,30,43,.45)";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([12, 10]);
-  ctx.strokeRect(58, 58, W - 116, H - 116);
-  ctx.setLineDash([]);
-
-  /* stamp */
-  ctx.save();
-  ctx.translate(W - 180, 150);
-  ctx.rotate(0.09);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(-62, -72, 124, 144);
-  ctx.strokeStyle = "#C9A86A";
-  ctx.lineWidth = 4;
-  ctx.setLineDash([8, 6]);
-  ctx.strokeRect(-62, -72, 124, 144);
-  ctx.setLineDash([]);
-  ctx.font = "76px serif";
-  ctx.textAlign = "center";
-  ctx.fillText(stampEmoji, 0, 18);
-  ctx.font = "800 19px Inter, sans-serif";
-  ctx.fillStyle = "#7C7468";
-  ctx.fillText(stamp.label, 0, 52);
-  ctx.restore();
-
-  /* postmark */
-  ctx.save();
-  ctx.translate(185, 165);
-  ctx.rotate(-0.14);
-  ctx.strokeStyle = "rgba(122,30,43,.75)";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(0, 0, 78, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(122,30,43,.85)";
-  ctx.font = "800 20px Inter, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("FROM: UNKNOWN", 0, -12);
-  ctx.fillText("YAPPER", 0, 14);
-  ctx.font = "800 16px Inter, sans-serif";
-  ctx.fillText("• THANKSGIVING •", 0, 40);
-  ctx.restore();
+  const letterhead = new Image();
+  letterhead.src = "/letterhead.png";
+  await new Promise<void>((resolve) => {
+    letterhead.onload = () => resolve();
+    letterhead.onerror = () => resolve();
+  });
+  if (letterhead.complete && letterhead.naturalWidth) {
+    ctx.drawImage(letterhead, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#FFFDF7";
+    ctx.fillRect(0, 0, W, H);
+  }
 
   const displayName = titleCase(user);
   ctx.textAlign = "left";
   ctx.fillStyle = "#7A1E2B";
-  ctx.font = "700 74px Caveat, cursive";
-  ctx.fillText(`Dear ${displayName},`, 110, 330);
+  ctx.font = "700 54px Caveat, cursive";
+  ctx.fillText(`Dear ${displayName},`, 120, 470);
 
-  ctx.font = "64px Caveat, cursive";
+  ctx.font = "46px Caveat, cursive";
   ctx.fillStyle = "#211A17";
   const words = note.message.split(/\s+/);
   const lines: string[] = [];
   let line = "";
   words.forEach((w) => {
     const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > W - 220 && line) {
+    if (ctx.measureText(test).width > W - 240 && line) {
       lines.push(line);
       line = w;
     } else {
@@ -110,42 +60,19 @@ function downloadCard(note: Note, user: string, index: number, stampEmoji: strin
     }
   });
   if (line) lines.push(line);
-  lines.slice(0, 11).forEach((l, i) => ctx.fillText(l, 110, 430 + i * 78));
-
-  const footY = H - 210;
-  /* wax seal */
-  ctx.save();
-  ctx.translate(W - 215, footY - 30);
-  ctx.rotate(-0.14);
-  ctx.fillStyle = "#7A1E2B";
-  ctx.beginPath();
-  ctx.arc(0, 0, 66, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,.22)";
-  ctx.beginPath();
-  ctx.arc(-20, -22, 26, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.font = "48px serif";
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(stampEmoji, 0, 18);
-  ctx.restore();
+  lines.slice(0, 13).forEach((l, i) => ctx.fillText(l, 120, 550 + i * 58));
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#7C7468";
-  ctx.font = "700 52px Caveat, cursive";
-  ctx.fillText("— an anonymous Chaotic Yapper", 110, footY - 60);
-  ctx.font = "700 28px Inter, sans-serif";
+  ctx.font = "700 38px Caveat, cursive";
+  ctx.fillText("— an anonymous Chaotic Yapper", 120, 1190);
+  ctx.font = "700 22px Inter, sans-serif";
   const dateStr = new Intl.DateTimeFormat(undefined, {
     month: "long",
     day: "numeric",
     year: "numeric",
   }).format(new Date(note.createdAt));
-  ctx.fillText(
-    `THE CHAOTIC THANKSGIVING • FT: CHAOTIC YAPPERS • ${dateStr.toUpperCase()}`,
-    110,
-    footY + 6,
-  );
+  ctx.fillText(dateStr.toUpperCase(), 120, 1235);
 
   const a = document.createElement("a");
   a.download = `chaotic-thanksgiving-letter-${index + 1}.png`;
@@ -164,8 +91,6 @@ export default function LetterViewer({
   onSaved,
 }: LetterViewerProps) {
   const [stage, setStage] = useState<"opening" | "open">("opening");
-  const StampIcon = STAMP_ICONS[note.stamp % STAMP_ICONS.length];
-  const stampEmoji = ["🦃", "🥧", "☕", "🍂", "🏷️", "🍁"][note.stamp % STAMPS.length];
   const displayName = titleCase(user);
   const dateStr = new Intl.DateTimeFormat(undefined, {
     month: "long",
@@ -197,38 +122,18 @@ export default function LetterViewer({
           </div>
         ) : (
           <div>
-            <div className="stationery letter-in p-7">
-              <div className="flex items-start justify-between gap-3">
-                <div className="rotate-[-4deg] rounded-lg border-2 border-accent px-2.5 py-1.5 text-center text-[10px] font-extrabold leading-snug tracking-wide text-accent opacity-80">
-                  FROM: UNKNOWN YAPPER
-                  <br />• THANKSGIVING EDITION •
+            <div className="letterhead-page letter-in">
+              <div className="letterhead-content">
+                <div className="font-hand text-[28px] font-bold leading-tight text-accent">
+                  Dear {displayName},
                 </div>
-                <div className="rotate-[4deg] border-2 border-dashed border-line bg-white p-1.5 text-accent">
-                  <StampIcon size={30} strokeWidth={1.8} />
-                </div>
-              </div>
-
-              <div className="font-hand mt-4 text-[32px] font-bold leading-tight text-accent">
-                Dear {displayName},
-              </div>
-              <p className="font-hand min-h-[110px] whitespace-pre-wrap break-words text-[28px] leading-[36px] text-ink">
-                {note.message}
-              </p>
-
-              <div className="mt-4 flex items-end justify-between gap-3">
-                <div className="font-hand text-[22px] leading-snug text-muted">
+                <p className="font-hand mt-2 max-h-[270px] overflow-y-auto whitespace-pre-wrap break-words text-[22px] leading-[29px] text-ink">
+                  {note.message}
+                </p>
+                <div className="font-hand mt-3 text-[17px] leading-snug text-muted">
                   — an anonymous Chaotic Yapper
                   <br />
-                  <span className="text-[17px]">{dateStr}</span>
-                </div>
-                <div
-                  className="flex h-[58px] w-[58px] flex-none rotate-[-8deg] items-center justify-center text-white shadow"
-                  style={{
-                    background: "#7A1E2B",
-                    borderRadius: "46% 54% 52% 48% / 52% 46% 54% 48%",
-                  }}
-                >
-                  <Mail size={26} strokeWidth={2} />
+                  <span className="text-[13px]">{dateStr}</span>
                 </div>
               </div>
             </div>
@@ -273,7 +178,7 @@ export default function LetterViewer({
               <button
                 type="button"
                 onClick={() => {
-                  downloadCard(note, user, index, stampEmoji);
+                  void downloadCard(note, user, index);
                   onSaved();
                 }}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-white/90 px-3 py-3 text-sm font-semibold text-ink shadow"
