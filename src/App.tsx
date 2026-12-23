@@ -33,11 +33,15 @@ import {
 } from "@/config";
 import {
   emptyUserState,
+  fetchNotesFromCloud,
+  fetchUserStatesFromCloud,
   loadCurrentUser,
   loadNotes,
   loadUserStates,
   saveNotes,
   saveUserStates,
+  upsertNoteToCloud,
+  upsertUserStateToCloud,
   USER_KEY,
 } from "@/store";
 import { cn } from "@/lib/cn";
@@ -133,6 +137,28 @@ export default function App() {
   /* ---------- persistence ---------- */
   useEffect(() => saveNotes(notes), [notes]);
   useEffect(() => saveUserStates(states), [states]);
+
+  /* ---------- initial Supabase hydrate ---------- */
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const [cloudNotes, cloudStates] = await Promise.all([
+        fetchNotesFromCloud(),
+        fetchUserStatesFromCloud(),
+      ]);
+      if (!active) return;
+      if (cloudNotes && cloudNotes.length > 0) {
+        setNotes(cloudNotes);
+      }
+      if (cloudStates && Object.keys(cloudStates).length > 0) {
+        setStates(cloudStates);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2600);
@@ -219,7 +245,11 @@ export default function App() {
   };
 
   const reviewNote = (id: string, status: "approved" | "rejected") => {
+    const target = notes.find((n) => n.id === id);
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, status } : n)));
+    if (target) {
+      void upsertNoteToCloud({ ...target, status });
+    }
     showToast(status === "approved" ? "Approved" : "Rejected");
   };
 
@@ -235,7 +265,9 @@ export default function App() {
     if (!user) return;
     setStates((prev) => {
       const cur = prev[user] ?? emptyUserState();
-      return { ...prev, [user]: updater(cur) };
+      const next = updater(cur);
+      void upsertUserStateToCloud(user, next);
+      return { ...prev, [user]: next };
     });
   };
 
@@ -285,6 +317,7 @@ export default function App() {
       status: "pending",
     };
     setNotes((prev) => [...prev, note]);
+    void upsertNoteToCloud(note);
     void onNoteSubmitted(note);
 
     const newCount = myState.sentCount + 1;

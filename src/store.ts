@@ -1,11 +1,6 @@
 import type { Note, UserState } from "@/config";
+import { supabase } from "@/supabaseClient";
 
-/**
- * Storage layer. Ships with localStorage (same keys as the static
- * build, so existing data carries over). To go multi-device, swap
- * these three functions for Firebase/Supabase calls — everything
- * else in the app stays the same. See README.
- */
 export const NOTES_KEY = "chaotic_yappers_notes_v2";
 export const STATE_KEY = "chaotic_yappers_userState_v2";
 export const USER_KEY = "chaotic_yappers_currentUser_v1";
@@ -15,6 +10,14 @@ export const emptyUserState = (): UserState => ({
   sentToList: [],
   readIds: [],
 });
+
+export function loadCurrentUser(): string | null {
+  try {
+    return localStorage.getItem(USER_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function loadNotes(): Note[] {
   try {
@@ -50,10 +53,68 @@ export function saveUserStates(states: Record<string, UserState>): void {
   }
 }
 
-export function loadCurrentUser(): string | null {
-  try {
-    return localStorage.getItem(USER_KEY);
-  } catch {
+export async function fetchNotesFromCloud(): Promise<Note[] | null> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("id, recipient_name, message, created_at, stamp, wax, status")
+    .order("created_at", { ascending: false });
+
+  if (error || !data) {
+    if (error) console.warn("fetchNotesFromCloud failed:", error.message);
     return null;
   }
+
+  return data.map((row) => ({
+    id: row.id,
+    recipientName: row.recipient_name,
+    message: row.message,
+    createdAt: row.created_at,
+    stamp: row.stamp ?? 0,
+    wax: row.wax ?? 0,
+    status: (row.status ?? "approved") as Note["status"],
+  }));
+}
+
+export async function upsertNoteToCloud(note: Note): Promise<void> {
+  const { error } = await supabase.from("notes").upsert({
+    id: note.id,
+    recipient_name: note.recipientName,
+    message: note.message,
+    created_at: note.createdAt,
+    stamp: note.stamp ?? 0,
+    wax: note.wax ?? 0,
+    status: note.status ?? "pending",
+  });
+  if (error) console.warn("upsertNoteToCloud failed:", error.message);
+}
+
+export async function fetchUserStatesFromCloud(): Promise<Record<string, UserState> | null> {
+  const { data, error } = await supabase
+    .from("user_states")
+    .select("user_name, sent_count, sent_to_list, read_ids");
+
+  if (error || !data) {
+    if (error) console.warn("fetchUserStatesFromCloud failed:", error.message);
+    return null;
+  }
+
+  const map: Record<string, UserState> = {};
+  for (const row of data) {
+    map[row.user_name] = {
+      sentCount: row.sent_count ?? 0,
+      sentToList: Array.isArray(row.sent_to_list) ? row.sent_to_list : [],
+      readIds: Array.isArray(row.read_ids) ? row.read_ids : [],
+    };
+  }
+  return map;
+}
+
+export async function upsertUserStateToCloud(userName: string, state: UserState): Promise<void> {
+  const { error } = await supabase.from("user_states").upsert({
+    user_name: userName,
+    sent_count: state.sentCount,
+    sent_to_list: state.sentToList,
+    read_ids: state.readIds,
+  });
+  if (error) console.warn("upsertUserStateToCloud failed:", error.message);
 }
