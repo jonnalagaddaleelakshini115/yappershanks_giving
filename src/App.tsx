@@ -89,6 +89,16 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>(() => loadNotes());
   const [states, setStates] = useState<Record<string, UserState>>(() => loadUserStates());
 
+  /* ---------- combine preset YAPPERS + anyone registered in Supabase ---------- */
+  const allMembers = useMemo(() => {
+    const set = new Set<string>(YAPPERS.map((n) => n.trim().toUpperCase()));
+    for (const key of Object.keys(states)) {
+      const clean = key.trim().toUpperCase();
+      if (clean) set.add(clean);
+    }
+    return Array.from(set);
+  }, [states]);
+
   /* ---------- welcome gate (Log In / Register Yapper) ---------- */
   const [nameInput, setNameInput] = useState(() => loadCurrentUser() ?? "");
   const [code, setCode] = useState("");
@@ -96,7 +106,15 @@ export default function App() {
   const [codeError, setCodeError] = useState(false);
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const typedName = nameInput.trim().toUpperCase();
-  const selectedName = YAPPERS.includes(typedName) ? typedName : null;
+  const isExistingMember = allMembers.includes(typedName);
+  const selectedName =
+    authTab === "register"
+      ? typedName.length >= 2
+        ? typedName
+        : null
+      : isExistingMember
+        ? typedName
+        : null;
 
   /* ---------- main app state ---------- */
   const [view, setView] = useState<MainView>("write");
@@ -199,25 +217,23 @@ export default function App() {
   const handleNameChange = (v: string) => {
     setNameInput(v);
     const upper = v.trim().toUpperCase();
-    if (YAPPERS.includes(upper)) {
-      setAuthTab(states[upper]?.password ? "login" : "register");
-    } else {
-      setCode("");
-      setCodeError(false);
+    setCodeError(false);
+    if (allMembers.includes(upper) && states[upper]?.password) {
+      setAuthTab("login");
     }
   };
 
-  const completeLogin = () => {
-    if (!selectedName) return;
-    setUser(selectedName);
-    localStorage.setItem(USER_KEY, selectedName);
-    sessionStorage.setItem(`ct_access_${selectedName}`, "granted");
+  const enterAsUser = (memberName: string) => {
+    setUser(memberName);
+    localStorage.setItem(USER_KEY, memberName);
+    sessionStorage.setItem(`ct_access_${memberName}`, "granted");
     setScreen("rules");
   };
 
   const handleAuthSubmit = () => {
-    if (!selectedName) {
-      showToast("Pick or type a valid Yapper name.");
+    const cleanName = nameInput.trim().toUpperCase();
+    if (cleanName.length < 2) {
+      showToast("Enter your name (at least 2 characters).");
       return;
     }
     const cleanPass = code.trim();
@@ -227,23 +243,28 @@ export default function App() {
       return;
     }
 
-    const existingPass = states[selectedName]?.password;
+    const existingPass = states[cleanName]?.password;
 
     if (authTab === "register") {
       if (existingPass) {
         setCodeError(true);
-        showToast("Password already set! Switch to Log In.");
+        showToast("That name already has a password — switch to Log In.");
         return;
       }
       const nextState: UserState = {
-        ...(states[selectedName] ?? emptyUserState()),
+        ...(states[cleanName] ?? emptyUserState()),
         password: cleanPass,
       };
-      setStates((prev) => ({ ...prev, [selectedName]: nextState }));
-      void upsertUserStateToCloud(selectedName, nextState);
-      showToast("Password created!");
-      completeLogin();
+      setStates((prev) => ({ ...prev, [cleanName]: nextState }));
+      void upsertUserStateToCloud(cleanName, nextState);
+      showToast("Account created!");
+      enterAsUser(cleanName);
     } else {
+      if (!allMembers.includes(cleanName)) {
+        setCodeError(true);
+        showToast("Name not found — tap 'Register Yapper' to join!");
+        return;
+      }
       if (!existingPass) {
         setCodeError(true);
         showToast("No password set yet — tap 'Register Yapper' first!");
@@ -254,7 +275,7 @@ export default function App() {
         showToast("Wrong password.");
         return;
       }
-      completeLogin();
+      enterAsUser(cleanName);
     }
   };
 
@@ -421,7 +442,7 @@ export default function App() {
     .filter((n) => n.status === "rejected")
     .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 
-  const recipients = YAPPERS.filter(
+  const recipients = allMembers.filter(
     (n) =>
       n !== user &&
       (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
@@ -521,18 +542,23 @@ export default function App() {
                           document.getElementById("codeInput")?.focus();
                         }
                       }}
-                      placeholder="Select or type your name…"
+                      placeholder={
+                        authTab === "register"
+                          ? "Type your name to register…"
+                          : "Select or type your name…"
+                      }
                       autoComplete="off"
                       maxLength={24}
                       className="w-full rounded-xl border border-line bg-white/90 py-3 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
                       aria-label="Username"
                     />
                   </div>
-                  {typedName &&
-                    !selectedName &&
-                    !YAPPERS.some((y) => y.startsWith(typedName)) && (
+                  {authTab === "login" &&
+                    typedName &&
+                    !isExistingMember &&
+                    !allMembers.some((y) => y.startsWith(typedName)) && (
                       <p className="mt-1.5 text-[12px] font-semibold text-accent">
-                        Name not in Yappers list
+                        Name not found — switch to &ldquo;Register Yapper&rdquo; to join!
                       </p>
                     )}
 
@@ -601,7 +627,7 @@ export default function App() {
                       >
                         Admin
                       </button>
-                      {YAPPERS.map((y) => {
+                      {allMembers.map((y) => {
                         const isRegistered = Boolean(states[y]?.password);
                         return (
                           <button
