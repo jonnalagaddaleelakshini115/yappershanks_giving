@@ -9,6 +9,7 @@ export const emptyUserState = (): UserState => ({
   sentCount: 0,
   sentToList: [],
   readIds: [],
+  password: null,
 });
 
 export function loadCurrentUser(): string | null {
@@ -56,7 +57,7 @@ export function saveUserStates(states: Record<string, UserState>): void {
 export async function fetchNotesFromCloud(): Promise<Note[] | null> {
   const { data, error } = await supabase
     .from("notes")
-    .select("id, recipient_name, message, created_at, stamp, wax, status")
+    .select("id, recipient_name, sender_name, message, created_at, stamp, wax, status")
     .order("created_at", { ascending: false });
 
   if (error || !data) {
@@ -67,6 +68,7 @@ export async function fetchNotesFromCloud(): Promise<Note[] | null> {
   return data.map((row) => ({
     id: row.id,
     recipientName: row.recipient_name,
+    senderName: row.sender_name ?? null,
     message: row.message,
     createdAt: row.created_at,
     stamp: row.stamp ?? 0,
@@ -76,9 +78,12 @@ export async function fetchNotesFromCloud(): Promise<Note[] | null> {
 }
 
 export async function upsertNoteToCloud(note: Note): Promise<void> {
+  const senderName = note.senderName ?? loadCurrentUser() ?? null;
+
   const { error } = await supabase.from("notes").upsert({
     id: note.id,
     recipient_name: note.recipientName,
+    sender_name: senderName,
     message: note.message,
     created_at: note.createdAt,
     stamp: note.stamp ?? 0,
@@ -91,7 +96,7 @@ export async function upsertNoteToCloud(note: Note): Promise<void> {
 export async function fetchUserStatesFromCloud(): Promise<Record<string, UserState> | null> {
   const { data, error } = await supabase
     .from("user_states")
-    .select("user_name, sent_count, sent_to_list, read_ids");
+    .select("user_name, sent_count, sent_to_list, read_ids, password");
 
   if (error || !data) {
     if (error) console.warn("fetchUserStatesFromCloud failed:", error.message);
@@ -104,6 +109,7 @@ export async function fetchUserStatesFromCloud(): Promise<Record<string, UserSta
       sentCount: row.sent_count ?? 0,
       sentToList: Array.isArray(row.sent_to_list) ? row.sent_to_list : [],
       readIds: Array.isArray(row.read_ids) ? row.read_ids : [],
+      password: row.password ?? null,
     };
   }
   return map;
@@ -115,6 +121,7 @@ export async function upsertUserStateToCloud(userName: string, state: UserState)
     sent_count: state.sentCount,
     sent_to_list: state.sentToList,
     read_ids: state.readIds,
+    password: state.password ?? null,
   });
   if (error) console.warn("upsertUserStateToCloud failed:", error.message);
 }

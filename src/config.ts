@@ -30,33 +30,13 @@ export function titleCase(name: string): string {
 export const MIN_REQUIRED = 3;
 export const MAX_CHARS = 280;
 
-/**
- * Secret-code gate. ONE shared code for the whole group —
- * nobody gets in under a name without it.
- * Optional: give specific people their OWN personal code too —
- * either their personal code OR the group code is accepted for them.
- */
-export const GROUP_SECRET_CODE = "yap777";
-export const ACCESS_CODES: Record<string, string> = {
-  // ABHIJEET: "personal-code-1",
-  // RAHUL: "personal-code-2",
-};
-
-/** Admin moderation code — opens /admin to approve/reject pending notes. Change me! */
+/** Admin moderation code — opens /admin to approve/reject pending notes. */
 export const ADMIN_CODE = "admin777";
-
-export function acceptedCodesFor(user: string | null): string[] {
-  if (!user) return [];
-  const list = [GROUP_SECRET_CODE];
-  if (ACCESS_CODES[user]) list.push(ACCESS_CODES[user]);
-  return list.map((c) => String(c).trim().toLowerCase()).filter(Boolean);
-}
 
 /**
  * Admin backup hook. Paste a webhook URL (Formspree / EmailJS /
  * Google Apps Script / your endpoint) and every note is ALSO
  * POSTed there as JSON for your email/Sheet backup.
- * The payload deliberately contains NO sender — anonymous stays anonymous.
  */
 export const WEBHOOK_URL = "";
 
@@ -75,15 +55,10 @@ export async function onNoteSubmitted(note: Note): Promise<void> {
 
 /* ---------- types ---------- */
 
-/**
- * A submitted note. NOTE: no sender field — by design, forever.
- * `status` gates visibility: new notes are "pending" and only
- * become readable in the inbox once an admin approves them.
- * Legacy notes without a status are treated as approved.
- */
 export interface Note {
   id: string;
   recipientName: string;
+  senderName?: string | null;
   message: string;
   createdAt: string;
   stamp: number;
@@ -95,6 +70,7 @@ export interface UserState {
   sentCount: number;
   sentToList: string[];
   readIds: string[];
+  password?: string | null;
 }
 
 /** Envelope stamp designs (icon chosen by index in the UI). */

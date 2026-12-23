@@ -25,7 +25,6 @@ import {
   MAX_CHARS,
   MIN_REQUIRED,
   YAPPERS,
-  acceptedCodesFor,
   onNoteSubmitted,
   titleCase,
   type Note,
@@ -47,7 +46,6 @@ import {
 import { cn } from "@/lib/cn";
 import { SoftSpotlightBackground } from "@/components/background-gradient/soft-spotlight-background";
 import { SlideToConfirmButton } from "@/components/buttons/slide-to-confirm-button";
-import { GlassActionButton } from "@/components/liquid-glass";
 import Mailbox from "@/components/Mailbox";
 import EnvelopeCard from "@/components/EnvelopeCard";
 import LetterViewer from "@/components/LetterViewer";
@@ -91,15 +89,14 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>(() => loadNotes());
   const [states, setStates] = useState<Record<string, UserState>>(() => loadUserStates());
 
-  /* ---------- welcome gate ---------- */
+  /* ---------- welcome gate (Log In / Register Yapper) ---------- */
   const [nameInput, setNameInput] = useState(() => loadCurrentUser() ?? "");
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
   const [codeError, setCodeError] = useState(false);
+  const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const typedName = nameInput.trim().toUpperCase();
   const selectedName = YAPPERS.includes(typedName) ? typedName : null;
-  const codeValid =
-    !!selectedName && acceptedCodesFor(selectedName).includes(code.trim().toLowerCase());
 
   /* ---------- main app state ---------- */
   const [view, setView] = useState<MainView>("write");
@@ -201,7 +198,10 @@ export default function App() {
   /* ---------- handlers ---------- */
   const handleNameChange = (v: string) => {
     setNameInput(v);
-    if (!YAPPERS.includes(v.trim().toUpperCase())) {
+    const upper = v.trim().toUpperCase();
+    if (YAPPERS.includes(upper)) {
+      setAuthTab(states[upper]?.password ? "login" : "register");
+    } else {
       setCode("");
       setCodeError(false);
     }
@@ -215,14 +215,47 @@ export default function App() {
     setScreen("rules");
   };
 
-  const attemptEnter = () => {
-    if (!selectedName) return;
-    if (!codeValid) {
-      setCodeError(true);
-      showToast("Wrong secret code.");
+  const handleAuthSubmit = () => {
+    if (!selectedName) {
+      showToast("Pick or type a valid Yapper name.");
       return;
     }
-    completeLogin();
+    const cleanPass = code.trim();
+    if (cleanPass.length < 4) {
+      setCodeError(true);
+      showToast("Password must be at least 4 characters.");
+      return;
+    }
+
+    const existingPass = states[selectedName]?.password;
+
+    if (authTab === "register") {
+      if (existingPass) {
+        setCodeError(true);
+        showToast("Password already set! Switch to Log In.");
+        return;
+      }
+      const nextState: UserState = {
+        ...(states[selectedName] ?? emptyUserState()),
+        password: cleanPass,
+      };
+      setStates((prev) => ({ ...prev, [selectedName]: nextState }));
+      void upsertUserStateToCloud(selectedName, nextState);
+      showToast("Password created!");
+      completeLogin();
+    } else {
+      if (!existingPass) {
+        setCodeError(true);
+        showToast("No password set yet — tap 'Register Yapper' first!");
+        return;
+      }
+      if (cleanPass !== existingPass) {
+        setCodeError(true);
+        showToast("Wrong password.");
+        return;
+      }
+      completeLogin();
+    }
   };
 
   const attemptAdmin = () => {
@@ -310,6 +343,7 @@ export default function App() {
     const note: Note = {
       id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
       recipientName: recipient,
+      senderName: user,
       message: text,
       createdAt: new Date().toISOString(),
       stamp: Math.floor(Math.random() * 6),
@@ -420,7 +454,7 @@ export default function App() {
           {screen === "welcome" && (
             <section className="grid min-h-[calc(100dvh-230px)] place-items-center py-4">
               <div className="w-full max-w-md">
-                <div className="relative mx-auto aspect-[1078/725] w-52 overflow-hidden rounded-2xl border border-white/60 shadow-xl sm:w-64">
+                <div className="relative mx-auto aspect-[1078/725] w-48 overflow-hidden rounded-2xl border border-white/60 shadow-xl sm:w-56">
                   <img
                     src="/assets/chaotic-logo.png"
                     alt="The Chaotic Brundam — group logo"
@@ -431,40 +465,82 @@ export default function App() {
                     }}
                   />
                 </div>
-                <p className="mt-4 text-center text-[10.5px] font-bold uppercase tracking-[0.24em] text-ink/70">
+                <p className="mt-3 text-center text-[10.5px] font-bold uppercase tracking-[0.24em] text-ink/70">
                   Thanksgiving Ft: Chaotic Yappers
                 </p>
 
-                <div className="glass mt-5 rounded-3xl p-6 sm:p-7">
-                <div className="relative">
-                  <Search
-                    size={17}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-                  />
-                  <input
-                    value={nameInput}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && selectedName) {
-                        document.getElementById("codeInput")?.focus();
-                      }
-                    }}
-                    placeholder="Type your name…"
-                    autoComplete="off"
-                    maxLength={24}
-                    className="w-full rounded-xl border border-line bg-white/90 py-3.5 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
-                    aria-label="Your name"
-                  />
-                </div>
-                {typedName &&
-                  !selectedName &&
-                  !YAPPERS.some((y) => y.startsWith(typedName)) && (
-                    <p className="mt-2 text-[13px] font-semibold text-accent">
-                      Name not in Yappers list
-                    </p>
-                  )}
-                <div className="mt-3">
-                  <div className={cn("relative", codeError && !codeValid && "shake-x")}>
+                <div className="glass mt-4 rounded-3xl p-6 sm:p-7">
+                  {/* Top Segmented Toggle: Log In / Register Yapper */}
+                  <div className="flex rounded-2xl bg-black/[0.05] p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab("login");
+                        setCodeError(false);
+                      }}
+                      className={cn(
+                        "flex-1 rounded-xl py-2.5 text-sm font-bold transition",
+                        authTab === "login"
+                          ? "bg-accent text-white shadow-sm"
+                          : "text-muted hover:text-ink",
+                      )}
+                    >
+                      Log In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab("register");
+                        setCodeError(false);
+                      }}
+                      className={cn(
+                        "flex-1 rounded-xl py-2.5 text-sm font-bold transition",
+                        authTab === "register"
+                          ? "bg-accent text-white shadow-sm"
+                          : "text-muted hover:text-ink",
+                      )}
+                    >
+                      Register Yapper
+                    </button>
+                  </div>
+
+                  {/* Username Field */}
+                  <label className="mt-4 block text-xs font-bold text-muted">
+                    Username
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Search
+                      size={16}
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      value={nameInput}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && selectedName) {
+                          document.getElementById("codeInput")?.focus();
+                        }
+                      }}
+                      placeholder="Select or type your name…"
+                      autoComplete="off"
+                      maxLength={24}
+                      className="w-full rounded-xl border border-line bg-white/90 py-3 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                      aria-label="Username"
+                    />
+                  </div>
+                  {typedName &&
+                    !selectedName &&
+                    !YAPPERS.some((y) => y.startsWith(typedName)) && (
+                      <p className="mt-1.5 text-[12px] font-semibold text-accent">
+                        Name not in Yappers list
+                      </p>
+                    )}
+
+                  {/* Password Field */}
+                  <label className="mt-3.5 block text-xs font-bold text-muted">
+                    {authTab === "register" ? "Create Your Password" : "Password"}
+                  </label>
+                  <div className={cn("relative mt-1.5", codeError && "shake-x")}>
                     <KeyRound
                       size={16}
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
@@ -479,60 +555,79 @@ export default function App() {
                         setCodeError(false);
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && !codeValid) attemptEnter();
+                        if (e.key === "Enter") handleAuthSubmit();
                       }}
-                      placeholder="Enter the group secret code"
+                      placeholder={
+                        authTab === "register"
+                          ? "Choose a new password (min 4 chars)"
+                          : "Enter your password"
+                      }
                       autoComplete="off"
-                      className="w-full rounded-xl border border-line bg-white/90 py-3.5 pl-11 pr-12 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft disabled:bg-white/40 disabled:opacity-60"
-                      aria-label="Secret code"
+                      className="w-full rounded-xl border border-line bg-white/90 py-3 pl-11 pr-12 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft disabled:bg-white/40 disabled:opacity-60"
+                      aria-label="Password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCode((s) => !s)}
                       className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-accent-soft hover:text-accent"
-                      aria-label={showCode ? "Hide code" : "Show code"}
+                      aria-label={showCode ? "Hide password" : "Show password"}
                     >
                       {showCode ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    disabled={!selectedName || code.trim().length < 4}
+                    onClick={handleAuthSubmit}
+                    className={cn(btnPrimary, "mt-5 w-full")}
+                  >
+                    {authTab === "register" ? "Set Password & Enter" : "Log In"}
+                  </button>
+
+                  {/* Quick Yapper Name Pills */}
+                  <div className="mt-5 border-t border-line pt-4">
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                      Quick Select Yapper
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.history.pushState({}, "", "/admin");
+                          setScreen("adminGate");
+                        }}
+                        className="rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-bold text-accent transition hover:bg-accent hover:text-white"
+                      >
+                        Admin
+                      </button>
+                      {YAPPERS.map((y) => {
+                        const isRegistered = Boolean(states[y]?.password);
+                        return (
+                          <button
+                            key={y}
+                            type="button"
+                            onClick={() => {
+                              setNameInput(y);
+                              setCode("");
+                              setCodeError(false);
+                              setAuthTab(isRegistered ? "login" : "register");
+                              setTimeout(() => document.getElementById("codeInput")?.focus(), 50);
+                            }}
+                            className={cn(
+                              "rounded-full border px-3 py-1 text-xs font-semibold transition",
+                              selectedName === y
+                                ? "border-accent bg-accent text-white"
+                                : "border-line bg-white/80 text-ink hover:border-accent/40",
+                            )}
+                          >
+                            {titleCase(y)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-
-                <GlassActionButton
-                  material="tinted"
-                  size="lg"
-                  disabled={!codeValid}
-                  className="mt-4 w-full bg-neutral-900 text-white"
-                  pendingLabel="Checking"
-                  successLabel="Welcome"
-                  errorLabel="Try again"
-                  onAction={async () => {
-                    await sleep(700);
-                    if (!codeValid) throw new Error("Invalid secret code");
-                  }}
-                  onActionError={() => {
-                    setCodeError(true);
-                    showToast("Wrong secret code.");
-                  }}
-                  sweep={{
-                    change: completeLogin,
-                    from: "top",
-                    colors: ["#7A1E2B", "#C93A30", "#FB923C", "#FACC15"],
-                  }}
-                >
-                  Continue
-                </GlassActionButton>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  window.history.pushState({}, "", "/admin");
-                  setScreen("adminGate");
-                }}
-                className="mx-auto mt-4 block text-xs font-semibold text-muted transition hover:text-accent"
-              >
-                Admin
-              </button>
               </div>
             </section>
           )}
@@ -690,7 +785,9 @@ export default function App() {
                   {pendingNotes.map((note) => (
                     <article key={note.id} className="glass rounded-2xl p-5">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-bold text-ink">{note.recipientName}</span>
+                        <span className="font-bold text-ink">
+                          From: {note.senderName || "Anonymous"} → To: {note.recipientName}
+                        </span>
                         <span className="flex-none text-xs font-medium text-muted">
                           {new Intl.DateTimeFormat(undefined, {
                             month: "short",
@@ -737,7 +834,7 @@ export default function App() {
                       >
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-bold text-ink">
-                            {note.recipientName}
+                            From: {note.senderName || "Anonymous"} → To: {note.recipientName}
                           </span>
                           <span className="ml-2 text-xs font-medium text-muted">
                             {new Intl.DateTimeFormat(undefined, {
@@ -776,7 +873,7 @@ export default function App() {
                       >
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-bold text-ink">
-                            {note.recipientName}
+                            From: {note.senderName || "Anonymous"} → To: {note.recipientName}
                           </span>
                           <span className="ml-2 text-xs font-medium text-muted">
                             {new Intl.DateTimeFormat(undefined, {
@@ -1164,7 +1261,6 @@ export default function App() {
             </section>
           )}
         </main>
-
       </div>
 
       {/* ---------- floating write another (inbox, unlocked) ---------- */}
@@ -1199,12 +1295,7 @@ export default function App() {
                   )}
                 >
                   <div className="sflap" />
-                  <div
-                    className={cn(
-                      "sseal",
-                      sealStage >= 3 && "stamp",
-                    )}
-                  >
+                  <div className={cn("sseal", sealStage >= 3 && "stamp")}>
                     <Mail size={24} strokeWidth={2.2} />
                   </div>
                 </div>
@@ -1279,7 +1370,6 @@ export default function App() {
           ))}
         </div>
       )}
-
     </SoftSpotlightBackground>
   );
 }
