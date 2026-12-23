@@ -26,9 +26,12 @@ export function titleCase(name: string): string {
     .join(" ");
 }
 
-/** The Yapper Tax: notes you must SEND before your inbox unlocks. */
-export const MIN_REQUIRED = 3;
-export const MAX_CHARS = 280;
+/** 0 = Post box is unlocked immediately without needing to send letters first. */
+export const MIN_REQUIRED = 0;
+
+/** Letter limit: 5,000 words (with a 35,000 character safety cap). */
+export const MAX_WORDS = 5000;
+export const MAX_CHARS = 35000;
 
 /** Admin moderation code — opens /admin to approve/reject pending notes. */
 export const ADMIN_CODE = "admin777";

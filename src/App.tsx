@@ -23,6 +23,7 @@ import {
 import {
   ADMIN_CODE,
   MAX_CHARS,
+  MAX_WORDS,
   MIN_REQUIRED,
   YAPPERS,
   onNoteSubmitted,
@@ -56,6 +57,11 @@ const AVATAR_SOFT = "#F6E7E9";
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
 interface ConfettiPiece {
@@ -132,8 +138,9 @@ export default function App() {
   const [burst, setBurst] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const wordCount = useMemo(() => countWords(message), [message]);
   const myState: UserState = user ? (states[user] ?? emptyUserState()) : emptyUserState();
-  const unlocked = myState.sentCount >= MIN_REQUIRED;
+  const unlocked = MIN_REQUIRED === 0 || myState.sentCount >= MIN_REQUIRED;
   const letters = useMemo(
     () =>
       user
@@ -153,7 +160,7 @@ export default function App() {
   useEffect(() => saveNotes(notes), [notes]);
   useEffect(() => saveUserStates(states), [states]);
 
-  /* ---------- initial Supabase hydrate ---------- */
+  /* ---------- initial Supabase hydrate (syncs empty/cleared tables too) ---------- */
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -162,10 +169,10 @@ export default function App() {
         fetchUserStatesFromCloud(),
       ]);
       if (!active) return;
-      if (cloudNotes && cloudNotes.length > 0) {
+      if (cloudNotes) {
         setNotes(cloudNotes);
       }
-      if (cloudStates && Object.keys(cloudStates).length > 0) {
+      if (cloudStates) {
         setStates(cloudStates);
       }
     })();
@@ -340,12 +347,25 @@ export default function App() {
     textareaRef.current?.focus();
   };
 
+  const handleMessageChange = (val: string) => {
+    const words = val.trim() ? val.trim().split(/\s+/) : [];
+    if (words.length > MAX_WORDS) {
+      showToast(`Maximum limit is ${MAX_WORDS.toLocaleString()} words.`);
+      return;
+    }
+    setMessage(val);
+  };
+
   const sendNote = async () => {
     if (sealStage !== null || !composeRecipient || !user) return;
     const text = message.trim();
     if (text.length < 2) {
       showToast("Write at least a sentence first!");
       textareaRef.current?.focus();
+      return;
+    }
+    if (countWords(text) > MAX_WORDS) {
+      showToast(`Please keep your letter within ${MAX_WORDS.toLocaleString()} words.`);
       return;
     }
     const recipient = composeRecipient;
@@ -381,7 +401,7 @@ export default function App() {
       sentCount: s.sentCount + 1,
       sentToList: s.sentToList.includes(recipient) ? s.sentToList : [...s.sentToList, recipient],
     }));
-    const just = !wasUnlocked && newCount >= MIN_REQUIRED;
+    const just = MIN_REQUIRED > 0 && !wasUnlocked && newCount >= MIN_REQUIRED;
     if (just) setPendingUnlock(true);
     setJustUnlocked(just);
 
@@ -411,25 +431,6 @@ export default function App() {
     if (!myState.readIds.includes(note.id)) {
       updateMyState((s) => ({ ...s, readIds: [...s.readIds, note.id] }));
     }
-  };
-
-  const loadDemoLetters = () => {
-    if (!user) return;
-    const samples = [
-      "I'm ridiculously grateful you exist. Thanksgiving with you in the group chat chaos is my favorite tradition now.",
-      "Chaotic confession: your laugh in the group call is 90% of why I show up. Never change.",
-      "Official certificate: most likely to turn a quiet dinner into an unforgettable story. Happy Thanksgiving, legend.",
-    ];
-    const demo: Note[] = samples.map((msg, i) => ({
-      id: `demo${Date.now().toString(36)}${i}`,
-      recipientName: user,
-      message: msg,
-      createdAt: new Date(Date.now() - i * 3600000).toISOString(),
-      stamp: i % 6,
-      wax: 0,
-    }));
-    setNotes((prev) => [...prev, ...demo]);
-    showToast("Demo letters dropped in (preview only)!");
   };
 
   const pendingNotes = notes
@@ -471,22 +472,11 @@ export default function App() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-24 pt-6">
-          {/* ================= WELCOME ================= */}
+          {/* ================= WELCOME (Logo Removed) ================= */}
           {screen === "welcome" && (
             <section className="grid min-h-[calc(100dvh-230px)] place-items-center py-4">
               <div className="w-full max-w-md">
-                <div className="relative mx-auto aspect-[1078/725] w-48 overflow-hidden rounded-2xl border border-white/60 shadow-xl sm:w-56">
-                  <img
-                    src="/assets/chaotic-logo.png"
-                    alt="The Chaotic Brundam — group logo"
-                    className="absolute inset-0 h-full w-full object-cover"
-                    style={{
-                      background:
-                        "linear-gradient(160deg,#FFC21A,#FFB800 60%,#F59E00)",
-                    }}
-                  />
-                </div>
-                <p className="mt-3 text-center text-[10.5px] font-bold uppercase tracking-[0.24em] text-ink/70">
+                <p className="text-center text-[11px] font-bold uppercase tracking-[0.24em] text-ink/70">
                   Thanksgiving Ft: Chaotic Yappers
                 </p>
 
@@ -677,13 +667,9 @@ export default function App() {
                 </h2>
                 <div className="mt-6 space-y-3 text-left">
                   {[
-                    <>Pick a Yapper. Drop an anonymous note.</>,
+                    <>Pick a Yapper. Drop an anonymous note (up to {MAX_WORDS.toLocaleString()} words).</>,
                     <>Keep it real. No snitching.</>,
-                    <>
-                      Write{" "}
-                      <b className="font-semibold text-accent">{MIN_REQUIRED} notes</b> to unlock
-                      your inbox.
-                    </>,
+                    <>Check your post box anytime to read approved notes sent to you.</>,
                     <>
                       Come back anytime.{" "}
                       <b className="font-semibold text-accent">Write another!</b>
@@ -989,27 +975,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* progress */}
-              <div className="glass mt-4 rounded-2xl p-4">
-                <p className="text-sm font-medium text-muted">
-                  {unlocked ? (
-                    <b className="font-bold text-ink">Unlocked</b>
-                  ) : (
-                    <b className="font-bold text-ink">
-                      {myState.sentCount} / {MIN_REQUIRED}
-                    </b>
-                  )}
-                </p>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/[0.06]">
-                  <div
-                    className="h-full rounded-full bg-accent transition-all duration-700"
-                    style={{
-                      width: `${Math.min(100, (myState.sentCount / MIN_REQUIRED) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
               {/* ---------- WRITE VIEW ---------- */}
               {view === "write" && (
                 <div className="mt-6">
@@ -1096,19 +1061,19 @@ export default function App() {
                         <textarea
                           ref={textareaRef}
                           value={message}
-                          onChange={(e) => setMessage(e.target.value)}
+                          onChange={(e) => handleMessageChange(e.target.value)}
                           maxLength={MAX_CHARS}
                           placeholder="Dear secret yapper, you are…"
-                          className="font-hand stationery-input mt-2 min-h-[168px] w-full resize-none bg-transparent px-1.5 text-[27px] leading-[34px] text-ink outline-none placeholder:text-muted/70"
+                          className="font-hand stationery-input mt-2 min-h-[220px] w-full resize-y bg-transparent px-1.5 text-[27px] leading-[34px] text-ink outline-none placeholder:text-muted/70"
                           aria-label="Your anonymous message"
                         />
                         <div
                           className={cn(
                             "text-right text-xs font-semibold",
-                            message.length > MAX_CHARS - 40 ? "text-accent" : "text-muted",
+                            wordCount > MAX_WORDS - 100 ? "text-accent" : "text-muted",
                           )}
                         >
-                          {message.length} / {MAX_CHARS}
+                          {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} words
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {[
@@ -1184,7 +1149,7 @@ export default function App() {
                 </div>
               )}
 
-              {/* ---------- INBOX VIEW ---------- */}
+              {/* ---------- INBOX VIEW (Demo/Dummy Letters Removed) ---------- */}
               {view === "inbox" && (
                 <div className="mt-8 grid items-start gap-8 lg:grid-cols-[400px_1fr]">
                   <div className="text-center lg:sticky lg:top-6">
@@ -1200,87 +1165,46 @@ export default function App() {
                   </div>
 
                   <div>
-                    {!unlocked ? (
-                      <div className="glass rounded-3xl p-6 text-center sm:p-7">
-                        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-accent">
-                          <Lock size={28} strokeWidth={2} />
-                        </span>
-                        <h3 className="mt-3 text-[21px] font-extrabold tracking-tight text-ink">
-                          Your post box is locked!
-                        </h3>
-                        {letters.length > 0 && (
-                          <div className="relative mx-auto mb-3 mt-4 h-16 max-w-[280px]">
-                            <div className="absolute inset-x-5 top-2 h-12 rotate-[-4deg] rounded-xl bg-accent-soft blur-[1.5px]" />
-                            <div className="absolute inset-x-5 top-4 h-12 rotate-[3deg] rounded-xl bg-accent-soft blur-[1.5px]" />
-                            <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-accent">
-                              {letters.length} inside…
-                            </div>
-                          </div>
-                        )}
-                        <p className="text-[15px] font-medium text-muted">
-                          Write{" "}
-                          <b className="font-bold text-accent">
-                            {MIN_REQUIRED - myState.sentCount}
-                          </b>{" "}
-                          more to unlock.
+                    <div>
+                      <span className="inline-block rounded-full border border-accent/25 bg-accent-soft px-5 py-2.5 text-sm font-bold text-accent">
+                        You've got {letters.length} letter
+                        {letters.length === 1 ? "" : "s"} in your box
+                      </span>
+                      {unread > 0 ? (
+                        <p className="mt-2.5 text-sm font-semibold text-accent">
+                          {unread} unread — tap an envelope to pop the seal
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPane("list");
-                            setView("write");
-                          }}
-                          className={cn(btnPrimary, "mx-auto mt-5 w-full max-w-sm")}
-                        >
-                          <PenLine size={17} /> Write Letters to Get My Key
-                        </button>
-                      </div>
-                    ) : (
-                      <div>
-                        <span className="inline-block rounded-full border border-accent/25 bg-accent-soft px-5 py-2.5 text-sm font-bold text-accent">
-                          You've got {letters.length} letter
-                          {letters.length === 1 ? "" : "s"} in your box
-                        </span>
-                        {unread > 0 ? (
-                          <p className="mt-2.5 text-sm font-semibold text-accent">
-                            {unread} unread — tap an envelope to pop the seal
-                          </p>
-                        ) : letters.length > 0 ? (
-                          <p className="mt-2.5 text-sm font-medium text-muted">
-                            All caught up — every seal popped.
-                          </p>
-                        ) : null}
+                      ) : letters.length > 0 ? (
+                        <p className="mt-2.5 text-sm font-medium text-muted">
+                          All caught up — every seal popped.
+                        </p>
+                      ) : null}
 
-                        {letters.length > 0 ? (
-                          <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:gap-5">
-                            {letters.map((note, i) => (
-                              <EnvelopeCard
-                                key={note.id}
-                                note={note}
-                                user={user}
-                                index={i}
-                                unread={!myState.readIds.includes(note.id)}
-                                onOpen={() => openLetter(i)}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="glass mt-5 rounded-3xl p-7 text-center">
-                            <Inbox size={40} className="mx-auto text-muted" strokeWidth={1.6} />
-                            <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">
-                              Your box is empty… yet.
-                            </h3>
-                            <button
-                              type="button"
-                              onClick={loadDemoLetters}
-                              className="mt-4 text-sm font-semibold text-accent underline underline-offset-4"
-                            >
-                              Load demo letters
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      {letters.length > 0 ? (
+                        <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:gap-5">
+                          {letters.map((note, i) => (
+                            <EnvelopeCard
+                              key={note.id}
+                              note={note}
+                              user={user}
+                              index={i}
+                              unread={!myState.readIds.includes(note.id)}
+                              onOpen={() => openLetter(i)}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="glass mt-5 rounded-3xl p-7 text-center">
+                          <Inbox size={40} className="mx-auto text-muted" strokeWidth={1.6} />
+                          <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">
+                            Your box is empty… yet.
+                          </h3>
+                          <p className="mt-1 text-sm font-medium text-muted">
+                            Approved letters sent to you will appear here.
+                          </p>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
