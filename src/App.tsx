@@ -18,6 +18,8 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import {
@@ -136,7 +138,11 @@ export default function App() {
   const [letterIdx, setLetterIdx] = useState<number | null>(null);
   const [toast, setToast] = useState<{ id: number; msg: string } | null>(null);
   const [burst, setBurst] = useState(0);
+  const [muted, setMuted] = useState(
+    () => localStorage.getItem("ct_music_muted") === "true",
+  );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const wordCount = useMemo(() => countWords(message), [message]);
   const myState: UserState = user ? (states[user] ?? emptyUserState()) : emptyUserState();
@@ -191,6 +197,41 @@ export default function App() {
     const t = setTimeout(() => setBurst(0), 3200);
     return () => clearTimeout(t);
   }, [burst]);
+
+  useEffect(() => {
+    const audio = new Audio("/mare-kalale.mp3");
+    audio.loop = true;
+    audio.volume = 0.35;
+    audio.muted = muted;
+    audioRef.current = audio;
+
+    const startOnInteraction = () => {
+      if (!audio.muted) {
+        void audio.play().catch(() => undefined);
+      }
+    };
+
+    window.addEventListener("pointerdown", startOnInteraction);
+    window.addEventListener("keydown", startOnInteraction);
+    startOnInteraction();
+
+    return () => {
+      window.removeEventListener("pointerdown", startOnInteraction);
+      window.removeEventListener("keydown", startOnInteraction);
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("ct_music_muted", String(muted));
+    if (audioRef.current) {
+      audioRef.current.muted = muted;
+      if (!muted) {
+        void audioRef.current.play().catch(() => undefined);
+      }
+    }
+  }, [muted]);
 
   const showToast = (msg: string) => setToast({ id: Date.now(), msg });
   const celebrate = (n = 1) => setBurst((b) => b + n);
@@ -468,6 +509,15 @@ export default function App() {
               Chaotic Yappers
             </span>
             <span className="flex-1" />
+            <button
+              type="button"
+              onClick={() => setMuted((value) => !value)}
+              className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-white/70 bg-white/70 text-accent shadow-sm transition hover:bg-white"
+              aria-label={muted ? "Unmute music" : "Mute music"}
+              title={muted ? "Unmute music" : "Mute music"}
+            >
+              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+            </button>
           </div>
         </header>
 
