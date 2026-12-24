@@ -25,10 +25,6 @@ export const MAX_CHARS = 35000;
 /** Admin moderation code — opens /admin to approve/reject pending notes. */
 export const ADMIN_CODE = "admin777";
 
-/** Dedicated Yapper admin credentials — opens /yapper. */
-export const YAPPER_ADMIN_NAME = "Yapper";
-export const YAPPER_ADMIN_PASSWORD = "Yapper@2025";
-
 /**
  * Admin backup hook. Paste a webhook URL (Formspree / EmailJS /
  * Google Apps Script / your endpoint) and approved notes are
