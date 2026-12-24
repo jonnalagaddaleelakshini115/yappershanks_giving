@@ -532,9 +532,6 @@ export default function App() {
         showToast("You have already sent your Yappers group letter.");
         return;
       }
-    } else if (myState.sentCount >= MIN_REQUIRED) {
-      showToast("You have already sent your 3 individual letters.");
-      return;
     }
     setComposeRecipient(name);
     setMessage("");
@@ -607,9 +604,6 @@ export default function App() {
         showToast("You have already sent your Yappers group letter.");
         return;
       }
-    } else if (myState.sentCount >= MIN_REQUIRED) {
-      showToast("You have already sent your 3 individual letters.");
-      return;
     }
     const wasUnlocked = unlocked;
 
@@ -1409,7 +1403,7 @@ export default function App() {
                           const unavailable =
                             name === SHARED_RECIPIENT
                               ? sent
-                              : myState.sentCount >= MIN_REQUIRED;
+                              : sent;
                           return (
                             <button
                               key={name}
