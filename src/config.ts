@@ -33,7 +33,7 @@ export const ADMIN_CODE = "admin777";
  * POSTed there as JSON for your email/Sheet or Google Drive backup.
  */
 export const WEBHOOK_URL =
-  "https://script.google.com/macros/s/AKfycbzVmU0Lws-drcIiFJSzWgrcmjdWowudSMCldaQAkteB8Ss5ZK04uF5rrgJFt0xxgA6C-w/exec";
+  "https://script.google.com/macros/s/AKfycbz2XS3Jx1TuMZMAO-WxithRhxtGI_BCW6cer8o4s6apSM7fvs6EKnr4PEwZwSBOA50p/exec";
 
 export async function onNoteSubmitted(note: Note): Promise<void> {
   if (!WEBHOOK_URL) return;
