@@ -17,9 +17,6 @@ export function titleCase(name: string): string {
 /** Minimum number of letters a Yapper must send before opening their post box. */
 export const MIN_REQUIRED = 3;
 
-/** Mandatory shared letter that is visible in every Yapper's post box. */
-export const SHARED_RECIPIENT = "YAPPER";
-
 /** Letter limit: 5,000 words (with a 35,000 character safety cap). */
 export const MIN_WORDS = 100;
 export const MAX_WORDS = 5000;
