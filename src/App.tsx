@@ -28,6 +28,7 @@ import {
   MIN_WORDS,
   MAX_WORDS,
   MIN_REQUIRED,
+  SHARED_RECIPIENT,
   YAPPERS,
   onNoteSubmitted,
   titleCase,
@@ -171,7 +172,7 @@ export default function App() {
         ? notes
             .filter(
               (n) =>
-                n.recipientName === user &&
+                (n.recipientName === user || n.recipientName === SHARED_RECIPIENT) &&
                 (n.status ?? "approved") === "approved",
             )
             .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
@@ -527,6 +528,15 @@ export default function App() {
   };
 
   const openCompose = (name: string) => {
+    if (name === SHARED_RECIPIENT) {
+      if (myState.sentToList.includes(SHARED_RECIPIENT)) {
+        showToast("You have already sent your Yappers group letter.");
+        return;
+      }
+    } else if (myState.sentCount >= MIN_REQUIRED) {
+      showToast("You have already sent your 3 individual letters.");
+      return;
+    }
     setComposeRecipient(name);
     setMessage("");
     setSenderNameInput((current) => current || (user ? titleCase(user) : ""));
@@ -598,6 +608,15 @@ export default function App() {
       return;
     }
     const recipient = composeRecipient;
+    if (recipient === SHARED_RECIPIENT) {
+      if (myState.sentToList.includes(SHARED_RECIPIENT)) {
+        showToast("You have already sent your Yappers group letter.");
+        return;
+      }
+    } else if (myState.sentCount >= MIN_REQUIRED) {
+      showToast("You have already sent your 3 individual letters.");
+      return;
+    }
     const wasUnlocked = unlocked;
 
     setSealStage(0);
@@ -623,10 +642,11 @@ export default function App() {
     setNotes((prev) => [...prev, note]);
     void upsertNoteToCloud(note);
 
-    const newCount = myState.sentCount + 1;
+    const isGroupLetter = recipient === SHARED_RECIPIENT;
+    const newCount = myState.sentCount + (isGroupLetter ? 0 : 1);
     updateMyState((s) => ({
       ...s,
-      sentCount: s.sentCount + 1,
+      sentCount: s.sentCount + (isGroupLetter ? 0 : 1),
       sentToList: s.sentToList.includes(recipient) ? s.sentToList : [...s.sentToList, recipient],
     }));
     const just = !wasUnlocked && newCount >= MIN_REQUIRED;
@@ -685,12 +705,20 @@ export default function App() {
     ]),
   ).sort();
 
-  const recipients = allMembers.filter(
-    (n) =>
-      n !== user &&
-      !isPendingAccount(states[n]?.password) &&
-      !isRemovedAccount(states[n]?.password) &&
-      (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
+  const recipients = [
+    SHARED_RECIPIENT,
+    ...allMembers.filter(
+      (n) =>
+        n !== user &&
+        n !== SHARED_RECIPIENT &&
+        !isPendingAccount(states[n]?.password) &&
+        !isRemovedAccount(states[n]?.password) &&
+        (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
+    ),
+  ].filter(
+    (name) =>
+      !recipientQuery.trim() ||
+      name.includes(recipientQuery.trim().toUpperCase()),
   );
 
   /* ---------- shared bits ---------- */
@@ -854,47 +882,17 @@ export default function App() {
                     {authTab === "register" ? "Set Password & Enter" : "Log In"}
                   </button>
 
-                  {/* Quick Yapper Name Pills */}
-                  <div className="mt-5 border-t border-line pt-4">
-                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                      Quick Select Yapper
-                    </p>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.history.pushState({}, "", "/admin");
-                          setScreen("adminGate");
-                        }}
-                        className="rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-bold text-accent transition hover:bg-accent hover:text-white"
-                      >
-                        Admin
-                      </button>
-                      {allMembers.map((y) => {
-                        const isRegistered = Boolean(states[y]?.password);
-                        return (
-                          <button
-                            key={y}
-                            type="button"
-                            onClick={() => {
-                              setNameInput(y);
-                              setCode("");
-                              setCodeError(false);
-                              setAuthTab(isRegistered ? "login" : "register");
-                              setTimeout(() => document.getElementById("codeInput")?.focus(), 50);
-                            }}
-                            className={cn(
-                              "rounded-full border px-3 py-1 text-xs font-semibold transition",
-                              selectedName === y
-                                ? "border-accent bg-accent text-white"
-                                : "border-line bg-white/80 text-ink hover:border-accent/40",
-                            )}
-                          >
-                            {titleCase(y)}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="mt-5 border-t border-line pt-4 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.history.pushState({}, "", "/admin");
+                        setScreen("adminGate");
+                      }}
+                      className="rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-bold text-accent transition hover:bg-accent hover:text-white"
+                    >
+                      Admin
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1414,11 +1412,16 @@ export default function App() {
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {recipients.map((name) => {
                           const sent = myState.sentToList.includes(name);
+                          const unavailable =
+                            name === SHARED_RECIPIENT
+                              ? sent
+                              : myState.sentCount >= MIN_REQUIRED;
                           return (
                             <button
                               key={name}
                               type="button"
                               onClick={() => openCompose(name)}
+                              disabled={sent || unavailable}
                               className="glass-soft flex items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-accent/40 active:scale-[0.98]"
                             >
                               <span
@@ -1429,8 +1432,13 @@ export default function App() {
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15.5px] font-bold text-ink">
-                                  {name}
+                                  {name === SHARED_RECIPIENT ? "Yappers (Group)" : name}
                                 </span>
+                                {name === SHARED_RECIPIENT && (
+                                  <span className="mt-0.5 block text-[11px] font-bold uppercase tracking-wide text-accent">
+                                    Visible to everyone
+                                  </span>
+                                )}
                               </span>
                               {sent ? (
                                 <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-accent text-white">
