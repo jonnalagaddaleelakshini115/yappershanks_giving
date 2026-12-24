@@ -48,7 +48,7 @@ export default function EnvelopeCard({ note, user, index, unread, onOpen }: Enve
       <span className="flap-line" />
       <span className="postmark">
         <span className="pm-ring block">
-          FROM: {note.senderName ? note.senderName : "UNKNOWN"}
+          FROM: ANONYMOUS
           <br />
           {note.recipientName === SHARED_RECIPIENT
             ? "YAPPERS — GROUP"
