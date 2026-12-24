@@ -42,6 +42,7 @@ import {
   loadNotes,
   loadUserStates,
   deleteUserStateFromCloud,
+  clearAllAppDataFromCloud,
   saveNotes,
   saveUserStates,
   upsertNoteToCloud,
@@ -371,6 +372,43 @@ export default function App() {
     setAdminError(false);
     window.history.replaceState({}, "", "/");
     setScreen(user ? "main" : "welcome");
+  };
+
+  const resetEverything = async () => {
+    const confirmed = window.confirm(
+      "RESET EVERYTHING?\n\nThis will permanently delete all letters and Yapper accounts from the database and this device.",
+    );
+    if (!confirmed) return;
+
+    const cleared = await clearAllAppDataFromCloud();
+    if (!cleared) {
+      showToast("Reset failed — database permissions or connection error.");
+      return;
+    }
+
+    localStorage.removeItem("chaotic_yappers_notes_v2");
+    localStorage.removeItem("chaotic_yappers_userState_v2");
+    localStorage.removeItem("chaotic_yappers_currentUser_v1");
+    localStorage.removeItem("ct_music_muted");
+    sessionStorage.clear();
+
+    setNotes([]);
+    setStates({});
+    setUser(null);
+    setNameInput("");
+    setCode("");
+    setAdminCode("");
+    setMessage("");
+    setSenderNameInput("");
+    setRecipientQuery("");
+    setNewRecipientName("");
+    setView("write");
+    setPane("list");
+    setEditingMember(null);
+    setEditingMemberName("");
+    window.history.replaceState({}, "", "/");
+    setScreen("welcome");
+    showToast("Everything has been reset.");
   };
 
   const reviewNote = (id: string, status: "approved" | "rejected") => {
@@ -981,6 +1019,13 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink">Admin</h1>
                 <span className="flex-1" />
+                <button
+                  type="button"
+                  onClick={() => void resetEverything()}
+                  className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-xs font-bold text-accent transition hover:bg-accent hover:text-white"
+                >
+                  Reset Everything
+                </button>
                 <button
                   type="button"
                   onClick={logoutAdmin}

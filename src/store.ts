@@ -133,3 +133,20 @@ export async function deleteUserStateFromCloud(userName: string): Promise<void> 
     .eq("user_name", userName);
   if (error) console.warn("deleteUserStateFromCloud failed:", error.message);
 }
+
+export async function clearAllAppDataFromCloud(): Promise<boolean> {
+  const [notesResult, statesResult] = await Promise.all([
+    supabase.from("notes").delete().neq("id", ""),
+    supabase.from("user_states").delete().neq("user_name", ""),
+  ]);
+
+  if (notesResult.error || statesResult.error) {
+    console.warn(
+      "clearAllAppDataFromCloud failed:",
+      notesResult.error?.message,
+      statesResult.error?.message,
+    );
+    return false;
+  }
+  return true;
+}
