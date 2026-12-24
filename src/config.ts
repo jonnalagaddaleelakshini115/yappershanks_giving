@@ -2,20 +2,8 @@
    CONFIG — edit these to make the app yours
    ============================================================ */
 
-/** Your friend group. Names are matched exactly (case-insensitive). */
-export const YAPPERS = [
-  "VARUN",
-  "MADHAN",
-  "DEEPIKA",
-  "SAI ABHIJEET",
-  "LOUKYA",
-  "PRASANTH",
-  "BHUVANA",
-  "LEELA",
-  "ABHINAY",
-  "NAGASAI",
-  "VISHNU",
-];
+/** Friend names are populated only by approved registrations or added recipients. */
+export const YAPPERS: string[] = [];
 
 /** "SAI ABHIJEET" -> "Sai Abhijeet" for letters/envelopes. */
 export function titleCase(name: string): string {
