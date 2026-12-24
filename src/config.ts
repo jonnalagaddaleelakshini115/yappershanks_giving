@@ -30,14 +30,18 @@ export const ADMIN_CODE = "admin777";
  * Google Apps Script / your endpoint) and every note is ALSO
  * POSTed there as JSON for your email/Sheet backup.
  */
-export const WEBHOOK_URL = "";
+export const WEBHOOK_URL =
+  "https://script.google.com/macros/s/AKfycbzVmU0Lws-drcIiFJSzWgrcmjdWowudSMCldaQAkteB8Ss5ZK04uF5rrgJFt0xxgA6C-w/exec";
 
 export async function onNoteSubmitted(note: Note): Promise<void> {
   if (!WEBHOOK_URL) return;
   try {
     await fetch(WEBHOOK_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      mode: "no-cors",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8",
+      },
       body: JSON.stringify(note),
     });
   } catch (e) {
