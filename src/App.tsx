@@ -401,7 +401,6 @@ export default function App() {
   const openCompose = (name: string) => {
     setComposeRecipient(name);
     setMessage("");
-    setSenderNameInput("");
     setPane("compose");
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 250);
   };
@@ -1078,6 +1077,18 @@ export default function App() {
                           {recipients.length} yapper{recipients.length === 1 ? "" : "s"}
                         </span>
                       </div>
+                      <label className="mt-3 block text-xs font-bold text-muted">
+                        Your name <span className="font-medium">(optional)</span>
+                      </label>
+                      <input
+                        value={senderNameInput}
+                        onChange={(e) => setSenderNameInput(e.target.value)}
+                        maxLength={40}
+                        placeholder="Leave blank to stay anonymous"
+                        autoComplete="name"
+                        className="mt-1.5 w-full max-w-md rounded-xl border border-line bg-white/90 px-4 py-3 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                        aria-label="Your name, optional"
+                      />
                       <div className="relative mt-3 max-w-md">
                         <Search
                           size={16}
@@ -1142,17 +1153,6 @@ export default function App() {
                       >
                         <ArrowLeft size={16} /> Back to all Yappers
                       </button>
-                      <label className="mt-3 block text-xs font-bold text-muted">
-                        Your name <span className="font-medium">(optional)</span>
-                      </label>
-                      <input
-                        value={senderNameInput}
-                        onChange={(e) => setSenderNameInput(e.target.value)}
-                        maxLength={40}
-                        placeholder="Leave blank to stay anonymous"
-                        className="mt-1.5 w-full rounded-xl border border-line bg-white/90 px-4 py-3 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
-                        aria-label="Your name, optional"
-                      />
                       <div className="mt-3">
                         <div className="letterhead-page letterhead-compose">
                           <div className="letterhead-compose-content">
