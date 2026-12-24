@@ -41,6 +41,7 @@ import {
   loadCurrentUser,
   loadNotes,
   loadUserStates,
+  deleteUserStateFromCloud,
   saveNotes,
   saveUserStates,
   upsertNoteToCloud,
@@ -77,6 +78,13 @@ interface ConfettiPiece {
 }
 const CONFETTI_COLORS = ["#7A1E2B", "#FB923C", "#FACC15", "#F43F5E", "#F59E0B", "#FFF1CF"];
 
+const PENDING_PASSWORD_PREFIX = "pending:";
+const REMOVED_PASSWORD = "__removed__";
+
+const isPendingAccount = (password?: string | null) =>
+  Boolean(password?.startsWith(PENDING_PASSWORD_PREFIX));
+const isRemovedAccount = (password?: string | null) => password === REMOVED_PASSWORD;
+
 type Screen = "welcome" | "rules" | "main" | "adminGate" | "admin";
 type MainView = "write" | "inbox";
 type WritePane = "list" | "compose" | "sent";
@@ -100,10 +108,14 @@ export default function App() {
 
   /* ---------- combine preset YAPPERS + anyone registered in Supabase ---------- */
   const allMembers = useMemo(() => {
-    const set = new Set<string>(YAPPERS.map((n) => n.trim().toUpperCase()));
+    const set = new Set(
+      YAPPERS
+        .map((n) => n.trim().toUpperCase())
+        .filter((name) => !isRemovedAccount(states[name]?.password)),
+    );
     for (const key of Object.keys(states)) {
       const clean = key.trim().toUpperCase();
-      if (clean) set.add(clean);
+      if (clean && !isRemovedAccount(states[key]?.password)) set.add(clean);
     }
     return Array.from(set);
   }, [states]);
@@ -139,6 +151,8 @@ export default function App() {
   const [unlocking, setUnlocking] = useState(false);
   const [sealStage, setSealStage] = useState<number | null>(null);
   const [letterIdx, setLetterIdx] = useState<number | null>(null);
+  const [editingMember, setEditingMember] = useState<string | null>(null);
+  const [editingMemberName, setEditingMemberName] = useState("");
   const [toast, setToast] = useState<{ id: number; msg: string } | null>(null);
   const [burst, setBurst] = useState(0);
   const [muted, setMuted] = useState(
@@ -298,23 +312,32 @@ export default function App() {
     const existingPass = states[cleanName]?.password;
 
     if (authTab === "register") {
-      if (existingPass) {
+      if (existingPass && !isPendingAccount(existingPass) && existingPass !== REMOVED_PASSWORD) {
         setCodeError(true);
         showToast("That name already has a password — switch to Log In.");
         return;
       }
       const nextState: UserState = {
         ...(states[cleanName] ?? emptyUserState()),
-        password: cleanPass,
+        password: `${PENDING_PASSWORD_PREFIX}${cleanPass}`,
       };
       setStates((prev) => ({ ...prev, [cleanName]: nextState }));
       void upsertUserStateToCloud(cleanName, nextState);
-      showToast("Account created!");
-      enterAsUser(cleanName);
+      showToast("Registration sent — wait for admin approval.");
     } else {
       if (!allMembers.includes(cleanName)) {
         setCodeError(true);
         showToast("Name not found — tap 'Register Yapper' to join!");
+        return;
+      }
+      if (isPendingAccount(existingPass)) {
+        setCodeError(true);
+        showToast("Your registration is waiting for admin approval.");
+        return;
+      }
+      if (isRemovedAccount(existingPass)) {
+        setCodeError(true);
+        showToast("This name is no longer active.");
         return;
       }
       if (!existingPass) {
@@ -357,6 +380,90 @@ export default function App() {
       void upsertNoteToCloud({ ...target, status });
     }
     showToast(status === "approved" ? "Approved" : "Rejected");
+  };
+
+  const approveUser = (name: string) => {
+    const state = states[name];
+    if (!state || !isPendingAccount(state.password)) return;
+    const approvedState: UserState = {
+      ...state,
+      password: state.password!.slice(PENDING_PASSWORD_PREFIX.length),
+    };
+    setStates((prev) => ({ ...prev, [name]: approvedState }));
+    void upsertUserStateToCloud(name, approvedState);
+    showToast(`${titleCase(name)} approved.`);
+  };
+
+  const rejectUser = (name: string) => {
+    setStates((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    void deleteUserStateFromCloud(name);
+    showToast(`${titleCase(name)} registration rejected.`);
+  };
+
+  const removeMember = (name: string) => {
+    if (!window.confirm(`Remove ${titleCase(name)} from the Yapper list?`)) return;
+    const state = states[name] ?? emptyUserState();
+    const removedState: UserState = { ...state, password: REMOVED_PASSWORD };
+    setStates((prev) => ({ ...prev, [name]: removedState }));
+    void upsertUserStateToCloud(name, removedState);
+    showToast(`${titleCase(name)} removed.`);
+  };
+
+  const restoreMember = (name: string) => {
+    const state = states[name] ?? emptyUserState();
+    const restoredState: UserState = { ...state, password: null };
+    setStates((prev) => ({ ...prev, [name]: restoredState }));
+    void upsertUserStateToCloud(name, restoredState);
+    showToast(`${titleCase(name)} restored.`);
+  };
+
+  const renameMember = (oldName: string) => {
+    const newName = editingMemberName.trim().toUpperCase();
+    if (newName.length < 2) {
+      showToast("Enter a name with at least 2 characters.");
+      return;
+    }
+    if (newName !== oldName && (allMembers.includes(newName) || states[newName])) {
+      showToast("That name is already in use.");
+      return;
+    }
+
+    const state = states[oldName] ?? emptyUserState();
+    setStates((prev) => {
+      const next = { ...prev };
+      delete next[oldName];
+      if (newName !== oldName) next[newName] = state;
+      else next[oldName] = state;
+      return next;
+    });
+    void deleteUserStateFromCloud(oldName);
+    void upsertUserStateToCloud(newName, state);
+
+    if (newName !== oldName) {
+      setNotes((prev) =>
+        prev.map((note) => ({
+          ...note,
+          recipientName: note.recipientName === oldName ? newName : note.recipientName,
+          senderName: note.senderName === titleCase(oldName) ? titleCase(newName) : note.senderName,
+        })),
+      );
+      notes.forEach((note) => {
+        if (note.recipientName === oldName || note.senderName === titleCase(oldName)) {
+          void upsertNoteToCloud({
+            ...note,
+            recipientName: note.recipientName === oldName ? newName : note.recipientName,
+            senderName: note.senderName === titleCase(oldName) ? titleCase(newName) : note.senderName,
+          });
+        }
+      });
+    }
+    setEditingMember(null);
+    setEditingMemberName("");
+    showToast(`${titleCase(oldName)} renamed to ${titleCase(newName)}.`);
   };
 
   const switchUser = () => {
@@ -527,10 +634,21 @@ export default function App() {
   const rejectedNotes = notes
     .filter((n) => n.status === "rejected")
     .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  const pendingUsers = Object.keys(states).filter((name) =>
+    isPendingAccount(states[name]?.password),
+  );
+  const managedMembers = Array.from(
+    new Set([
+      ...YAPPERS.map((name) => name.trim().toUpperCase()),
+      ...Object.keys(states).filter((name) => name.trim()),
+    ]),
+  ).sort();
 
   const recipients = allMembers.filter(
     (n) =>
       n !== user &&
+      !isPendingAccount(states[n]?.password) &&
+      !isRemovedAccount(states[n]?.password) &&
       (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
   );
 
@@ -882,6 +1000,115 @@ export default function App() {
                 <span className="rounded-full border border-line bg-white/70 px-3.5 py-1.5 text-xs font-bold text-muted">
                   Rejected {rejectedNotes.length}
                 </span>
+              </div>
+
+              <h2 className="mt-8 text-lg font-extrabold tracking-tight text-ink">
+                New User Approvals
+              </h2>
+              {pendingUsers.length === 0 ? (
+                <p className="mt-3 text-sm font-medium text-muted">No registrations waiting.</p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {pendingUsers.map((name) => (
+                    <div key={name} className="glass flex items-center gap-2 rounded-2xl p-3">
+                      <span className="min-w-0 flex-1 font-bold text-ink">{titleCase(name)}</span>
+                      <button
+                        type="button"
+                        onClick={() => approveUser(name)}
+                        className="rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => rejectUser(name)}
+                        className="rounded-xl border border-line bg-white/80 px-4 py-2 text-xs font-bold text-ink"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <h2 className="mt-8 text-lg font-extrabold tracking-tight text-ink">
+                Yappers
+              </h2>
+              <div className="mt-3 space-y-2">
+                {managedMembers.map((name) => {
+                  const removed = isRemovedAccount(states[name]?.password);
+                  const editing = editingMember === name;
+                  return (
+                    <div key={name} className="glass rounded-2xl p-3">
+                      {editing ? (
+                        <div className="flex gap-2">
+                          <input
+                            value={editingMemberName}
+                            onChange={(e) => setEditingMemberName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") renameMember(name);
+                            }}
+                            maxLength={40}
+                            className="min-w-0 flex-1 rounded-xl border border-line bg-white/90 px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-accent"
+                            aria-label={`Edit ${titleCase(name)}`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => renameMember(name)}
+                            className="rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMember(null);
+                              setEditingMemberName("");
+                            }}
+                            className="rounded-xl border border-line px-3 py-2 text-xs font-bold text-muted"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className={`min-w-0 flex-1 font-bold ${removed ? "text-muted line-through" : "text-ink"}`}>
+                            {titleCase(name)}
+                          </span>
+                          {removed ? (
+                            <button
+                              type="button"
+                              onClick={() => restoreMember(name)}
+                              className="rounded-xl border border-line bg-white/80 px-3 py-2 text-xs font-bold text-accent"
+                            >
+                              Restore
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMember(name);
+                                  setEditingMemberName(titleCase(name));
+                                }}
+                                className="rounded-xl border border-line bg-white/80 px-3 py-2 text-xs font-bold text-ink"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeMember(name)}
+                                className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-bold text-accent"
+                              >
+                                Remove
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <h2 className="mt-8 text-lg font-extrabold tracking-tight text-ink">Pending</h2>

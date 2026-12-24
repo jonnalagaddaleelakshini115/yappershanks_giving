@@ -125,3 +125,11 @@ export async function upsertUserStateToCloud(userName: string, state: UserState)
   });
   if (error) console.warn("upsertUserStateToCloud failed:", error.message);
 }
+
+export async function deleteUserStateFromCloud(userName: string): Promise<void> {
+  const { error } = await supabase
+    .from("user_states")
+    .delete()
+    .eq("user_name", userName);
+  if (error) console.warn("deleteUserStateFromCloud failed:", error.message);
+}
