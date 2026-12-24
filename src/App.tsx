@@ -25,7 +25,6 @@ import {
 import {
   ADMIN_CODE,
   MAX_CHARS,
-  MIN_WORDS,
   MAX_WORDS,
   MIN_REQUIRED,
   SHARED_RECIPIENT,
@@ -598,11 +597,6 @@ export default function App() {
       textareaRef.current?.focus();
       return;
     }
-    if (countWords(text) < MIN_WORDS) {
-      showToast(`Write at least ${MIN_WORDS} words before sending.`);
-      textareaRef.current?.focus();
-      return;
-    }
     if (countWords(text) > MAX_WORDS) {
       showToast(`Please keep your letter within ${MAX_WORDS.toLocaleString()} words.`);
       return;
@@ -919,7 +913,7 @@ export default function App() {
                 <div className="mt-6 space-y-3 text-left">
                   {[
                     <>
-                      Pick a Yapper. Write {MIN_WORDS}–{MAX_WORDS.toLocaleString()} words and add your name.
+                      Pick a Yapper. Write up to {MAX_WORDS.toLocaleString()} words and add your name.
                     </>,
                     <>Keep it real. No snitching.</>,
                     <>
@@ -1487,11 +1481,6 @@ export default function App() {
                               )}
                             >
                               {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} words
-                              {wordCount < MIN_WORDS && (
-                                <span className="ml-2 text-accent">
-                                  · {MIN_WORDS - wordCount} more needed
-                                </span>
-                              )}
                             </div>
                           </div>
                         </div>
@@ -1512,7 +1501,7 @@ export default function App() {
                             </button>
                           ))}
                         </div>
-                        {wordCount >= MIN_WORDS && senderNameInput.trim() ? (
+                        {message.trim().length >= 2 && senderNameInput.trim() ? (
                           <div className="mt-4 w-full">
                             <SlideToConfirmButton
                               key={composeRecipient}
@@ -1530,7 +1519,7 @@ export default function App() {
                           >
                             {!senderNameInput.trim()
                               ? "Enter your name to slide & send"
-                              : `Write ${MIN_WORDS - wordCount} more word${MIN_WORDS - wordCount === 1 ? "" : "s"} to slide & send`}
+                              : "Write at least a sentence to slide & send"}
                           </button>
                         )}
                       </div>
