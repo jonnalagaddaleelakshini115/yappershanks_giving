@@ -4,7 +4,7 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
-import { SHARED_RECIPIENT, titleCase, type Note } from "@/config";
+import { BRUNDAM_RECIPIENT, SHARED_RECIPIENT, titleCase, type Note } from "@/config";
 import { cn } from "@/lib/cn";
 
 interface LetterViewerProps {
@@ -42,6 +42,8 @@ async function downloadCard(note: Note, user: string, index: number) {
   const displayName =
     note.recipientName === SHARED_RECIPIENT
       ? "Yappers — Group Letter"
+      : note.recipientName === BRUNDAM_RECIPIENT
+        ? "Brundam — Group Letter"
       : titleCase(user);
   ctx.textAlign = "left";
   ctx.fillStyle = "#7A1E2B";
@@ -127,9 +129,12 @@ export default function LetterViewer({
           <div>
             <div className="letterhead-page letter-in">
               <div className="letterhead-content">
-                {note.recipientName === SHARED_RECIPIENT && (
+                {(note.recipientName === SHARED_RECIPIENT ||
+                  note.recipientName === BRUNDAM_RECIPIENT) && (
                   <div className="mb-2 inline-flex rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-accent">
-                    To: Yappers (Group Letter)
+                    To: {note.recipientName === SHARED_RECIPIENT
+                      ? "Yappers"
+                      : "Brundam"} (Group Letter)
                   </div>
                 )}
                 <div className="font-hand text-[28px] font-bold leading-tight text-accent">

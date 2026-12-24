@@ -27,6 +27,9 @@ import {
   MAX_CHARS,
   MAX_WORDS,
   MIN_REQUIRED,
+  BRUNDAM_RECIPIENT,
+  isBrundamMember,
+  isGroupRecipient,
   SHARED_RECIPIENT,
   YAPPERS,
   onNoteSubmitted,
@@ -171,7 +174,10 @@ export default function App() {
         ? notes
             .filter(
               (n) =>
-                (n.recipientName === user || n.recipientName === SHARED_RECIPIENT) &&
+                (n.recipientName === user ||
+                  n.recipientName === SHARED_RECIPIENT ||
+                  (n.recipientName === BRUNDAM_RECIPIENT &&
+                    isBrundamMember(user))) &&
                 (n.status ?? "approved") === "approved",
             )
             .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
@@ -527,9 +533,9 @@ export default function App() {
   };
 
   const openCompose = (name: string) => {
-    if (name === SHARED_RECIPIENT) {
-      if (myState.sentToList.includes(SHARED_RECIPIENT)) {
-        showToast("You have already sent your Yappers group letter.");
+    if (isGroupRecipient(name)) {
+      if (myState.sentToList.includes(name)) {
+        showToast(`You have already sent your ${titleCase(name)} group letter.`);
         return;
       }
     }
@@ -548,6 +554,12 @@ export default function App() {
     }
     if (name === user) {
       showToast("You cannot send a letter to yourself.");
+      return;
+    }
+    if (isGroupRecipient(name)) {
+      setRecipientQuery(name);
+      setNewRecipientName("");
+      showToast(`${titleCase(name)} is available as a group recipient.`);
       return;
     }
     if (allMembers.includes(name)) {
@@ -599,9 +611,9 @@ export default function App() {
       return;
     }
     const recipient = composeRecipient;
-    if (recipient === SHARED_RECIPIENT) {
-      if (myState.sentToList.includes(SHARED_RECIPIENT)) {
-        showToast("You have already sent your Yappers group letter.");
+    if (isGroupRecipient(recipient)) {
+      if (myState.sentToList.includes(recipient)) {
+        showToast(`You have already sent your ${titleCase(recipient)} group letter.`);
         return;
       }
     }
@@ -630,7 +642,7 @@ export default function App() {
     setNotes((prev) => [...prev, note]);
     void upsertNoteToCloud(note);
 
-    const isGroupLetter = recipient === SHARED_RECIPIENT;
+    const isGroupLetter = isGroupRecipient(recipient);
     const newCount = myState.sentCount + (isGroupLetter ? 0 : 1);
     updateMyState((s) => ({
       ...s,
@@ -695,10 +707,12 @@ export default function App() {
 
   const recipients = [
     SHARED_RECIPIENT,
+    BRUNDAM_RECIPIENT,
     ...allMembers.filter(
       (n) =>
         n !== user &&
         n !== SHARED_RECIPIENT &&
+        n !== BRUNDAM_RECIPIENT &&
         !isPendingAccount(states[n]?.password) &&
         !isRemovedAccount(states[n]?.password) &&
         (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
@@ -1401,7 +1415,7 @@ export default function App() {
                         {recipients.map((name) => {
                           const sent = myState.sentToList.includes(name);
                           const unavailable =
-                            name === SHARED_RECIPIENT
+                            isGroupRecipient(name)
                               ? sent
                               : sent;
                           return (
@@ -1420,9 +1434,13 @@ export default function App() {
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15.5px] font-bold text-ink">
-                                  {name === SHARED_RECIPIENT ? "Yappers (Group)" : name}
+                                  {name === SHARED_RECIPIENT
+                                    ? "Yappers (Group)"
+                                    : name === BRUNDAM_RECIPIENT
+                                      ? "Brundam (Group)"
+                                      : name}
                                 </span>
-                                {name === SHARED_RECIPIENT && (
+                                {isGroupRecipient(name) && (
                                   <span className="mt-0.5 block text-[11px] font-bold uppercase tracking-wide text-accent">
                                     Visible to everyone
                                   </span>

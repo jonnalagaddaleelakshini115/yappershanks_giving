@@ -8,7 +8,7 @@ import {
   Tag,
   type LucideIcon,
 } from "lucide-react";
-import { SHARED_RECIPIENT, STAMPS, titleCase, type Note } from "@/config";
+import { BRUNDAM_RECIPIENT, SHARED_RECIPIENT, STAMPS, titleCase, type Note } from "@/config";
 import { cn } from "@/lib/cn";
 
 const STAMP_ICONS: LucideIcon[] = [Feather, CakeSlice, Coffee, Leaf, Tag, Stamp];
@@ -50,7 +50,11 @@ export default function EnvelopeCard({ note, user, index, unread, onOpen }: Enve
         <span className="pm-ring block">
           FROM: {note.senderName ? note.senderName : "UNKNOWN"}
           <br />
-          {note.recipientName === SHARED_RECIPIENT ? "YAPPERS — GROUP" : "YAPPER"}
+          {note.recipientName === SHARED_RECIPIENT
+            ? "YAPPERS — GROUP"
+            : note.recipientName === BRUNDAM_RECIPIENT
+              ? "BRUNDAM — GROUP"
+              : "YAPPER"}
           <br />• THANKSGIVING •
         </span>
       </span>

@@ -3,7 +3,18 @@
    ============================================================ */
 
 /** Friend names are populated only by approved registrations or added recipients. */
-export const YAPPERS: string[] = [];
+export const YAPPERS: string[] = [
+  "VICKY",
+  "YASHASWINI",
+  "ATHREYA",
+  "CHANDRIKA PRIYA",
+  "VISHNU",
+  "NANEY",
+  "SANTHOSHI",
+  "RUSHI",
+  "LEELA",
+  "CHILDCHAPATI",
+];
 
 /** "SAI ABHIJEET" -> "Sai Abhijeet" for letters/envelopes. */
 export function titleCase(name: string): string {
@@ -19,6 +30,31 @@ export const MIN_REQUIRED = 3;
 
 /** Special recipient whose approved letters are visible to every Yapper. */
 export const SHARED_RECIPIENT = "YAPPERS";
+
+/** Separate shared recipient that is available to every sender. */
+export const BRUNDAM_RECIPIENT = "BRUNDAM";
+
+/** People who can view approved letters sent to Brundam. */
+export const BRUNDAM_MEMBERS: string[] = [
+  "VICKY",
+  "YASHASWINI",
+  "ATHREYA",
+  "CHANDRIKA PRIYA",
+  "VISHNU",
+  "NANEY",
+  "SANTHOSHI",
+  "RUSHI",
+  "LEELA",
+  "CHILDCHAPATI",
+];
+
+export function isBrundamMember(name: string): boolean {
+  return BRUNDAM_MEMBERS.includes(name.trim().toUpperCase());
+}
+
+export function isGroupRecipient(name: string): boolean {
+  return name === SHARED_RECIPIENT || name === BRUNDAM_RECIPIENT;
+}
 
 /** Letter limit: 5,000 words (with a 35,000 character safety cap). */
 export const MAX_WORDS = 5000;
