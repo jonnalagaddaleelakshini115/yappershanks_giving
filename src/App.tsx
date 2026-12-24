@@ -28,6 +28,7 @@ import {
   MIN_WORDS,
   MAX_WORDS,
   MIN_REQUIRED,
+  SHARED_RECIPIENT,
   YAPPERS,
   onNoteSubmitted,
   titleCase,
@@ -164,14 +165,16 @@ export default function App() {
 
   const wordCount = useMemo(() => countWords(message), [message]);
   const myState: UserState = user ? (states[user] ?? emptyUserState()) : emptyUserState();
-  const unlocked = myState.sentCount >= MIN_REQUIRED;
+  const sentSharedLetter = myState.sentToList.includes(SHARED_RECIPIENT);
+  const unlocked =
+    myState.sentCount >= MIN_REQUIRED + 1 && sentSharedLetter;
   const letters = useMemo(
     () =>
       user
         ? notes
             .filter(
               (n) =>
-                n.recipientName === user &&
+                (n.recipientName === user || n.recipientName === SHARED_RECIPIENT) &&
                 (n.status ?? "approved") === "approved",
             )
             .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
@@ -629,7 +632,14 @@ export default function App() {
       sentCount: s.sentCount + 1,
       sentToList: s.sentToList.includes(recipient) ? s.sentToList : [...s.sentToList, recipient],
     }));
-    const just = !wasUnlocked && newCount >= MIN_REQUIRED;
+    const nextSentToList =
+      myState.sentToList.includes(recipient)
+        ? myState.sentToList
+        : [...myState.sentToList, recipient];
+    const just =
+      !wasUnlocked &&
+      newCount >= MIN_REQUIRED + 1 &&
+      nextSentToList.includes(SHARED_RECIPIENT);
     if (just) setPendingUnlock(true);
     setJustUnlocked(just);
 
@@ -642,8 +652,12 @@ export default function App() {
 
   const mailboxTap = () => {
     if (!unlocked) {
-      const remaining = MIN_REQUIRED - myState.sentCount;
-      showToast(`Chained shut! Write ${remaining} more letter${remaining === 1 ? "" : "s"} to get your key.`);
+      if (!sentSharedLetter) {
+        showToast("Chained shut! You must write one mandatory letter to YAPPER.");
+      } else {
+        const remaining = MIN_REQUIRED + 1 - myState.sentCount;
+        showToast(`Chained shut! Write ${remaining} more letter${remaining === 1 ? "" : "s"} to get your key.`);
+      }
     } else if (letters.length) {
       showToast(`You've got ${letters.length} letter${letters.length === 1 ? "" : "s"} — tap one below!`);
       celebrate(1);
@@ -654,8 +668,12 @@ export default function App() {
 
   const openLetter = (idx: number) => {
     if (!unlocked) {
-      const remaining = MIN_REQUIRED - myState.sentCount;
-      showToast(`Chained shut! Write ${remaining} more letter${remaining === 1 ? "" : "s"} to get your key.`);
+      if (!sentSharedLetter) {
+        showToast("Chained shut! You must write one mandatory letter to YAPPER.");
+      } else {
+        const remaining = MIN_REQUIRED + 1 - myState.sentCount;
+        showToast(`Chained shut! Write ${remaining} more letter${remaining === 1 ? "" : "s"} to get your key.`);
+      }
       return;
     }
     const note = letters[idx];
@@ -685,13 +703,16 @@ export default function App() {
     ]),
   ).sort();
 
-  const recipients = allMembers.filter(
-    (n) =>
-      n !== user &&
-      !isPendingAccount(states[n]?.password) &&
-      !isRemovedAccount(states[n]?.password) &&
-      (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
-  );
+  const recipients = [
+    SHARED_RECIPIENT,
+    ...allMembers.filter(
+      (n) =>
+        n !== user &&
+        !isPendingAccount(states[n]?.password) &&
+        !isRemovedAccount(states[n]?.password) &&
+        (!recipientQuery.trim() || n.includes(recipientQuery.trim().toUpperCase())),
+    ),
+  ];
 
   /* ---------- shared bits ---------- */
   const btnPrimary =
@@ -925,7 +946,7 @@ export default function App() {
                     </>,
                     <>Keep it real. No snitching.</>,
                     <>
-                      Write at least <b className="font-semibold text-accent">{MIN_REQUIRED} letters</b> to unlock and open your post box.
+                      Write <b className="font-semibold text-accent">{MIN_REQUIRED} letters</b> plus <b className="font-semibold text-accent">1 mandatory letter to YAPPER</b> to unlock and open your post box.
                     </>,
                     <>
                       Come back anytime.{" "}
@@ -1586,11 +1607,12 @@ export default function App() {
                           Your post box is chained shut
                         </h3>
                         <p className="mt-2 text-sm font-medium text-muted">
-                          Send {MIN_REQUIRED - myState.sentCount} more letter
-                          {MIN_REQUIRED - myState.sentCount === 1 ? "" : "s"} to unlock it.
+                          {!sentSharedLetter
+                            ? "Write 1 mandatory letter to YAPPER, plus 3 other letters."
+                            : `Send ${Math.max(0, MIN_REQUIRED + 1 - myState.sentCount)} more letter${Math.max(0, MIN_REQUIRED + 1 - myState.sentCount) === 1 ? "" : "s"} to unlock it.`}
                         </p>
                         <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-accent">
-                          {myState.sentCount} / {MIN_REQUIRED} letters sent
+                          {myState.sentCount} / {MIN_REQUIRED + 1} letters sent
                         </p>
                       </div>
                     ) : (
