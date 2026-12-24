@@ -18,6 +18,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  Trash2,
   Volume2,
   VolumeX,
   X,
@@ -40,8 +41,10 @@ import {
   loadCurrentUser,
   loadNotes,
   loadUserStates,
+  NOTES_KEY,
   saveNotes,
   saveUserStates,
+  STATE_KEY,
   upsertNoteToCloud,
   upsertUserStateToCloud,
   USER_KEY,
@@ -130,6 +133,7 @@ export default function App() {
   const [recipientQuery, setRecipientQuery] = useState("");
   const [composeRecipient, setComposeRecipient] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [senderNameInput, setSenderNameInput] = useState("");
   const [sentRecipient, setSentRecipient] = useState<string | null>(null);
   const [justUnlocked, setJustUnlocked] = useState(false);
   const [pendingUnlock, setPendingUnlock] = useState(false);
@@ -363,6 +367,27 @@ export default function App() {
     setScreen("welcome");
   };
 
+  const clearPreviousData = () => {
+    if (!window.confirm("Clear all saved letters and Yapper data on this device?")) return;
+
+    localStorage.removeItem(NOTES_KEY);
+    localStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.clear();
+    setNotes([]);
+    setStates({});
+    setUser(null);
+    setNameInput("");
+    setCode("");
+    setCodeError(false);
+    setMessage("");
+    setSenderNameInput("");
+    setView("write");
+    setPane("list");
+    setScreen("welcome");
+    showToast("Previous app data cleared.");
+  };
+
   const updateMyState = (updater: (s: UserState) => UserState) => {
     if (!user) return;
     setStates((prev) => {
@@ -376,6 +401,7 @@ export default function App() {
   const openCompose = (name: string) => {
     setComposeRecipient(name);
     setMessage("");
+    setSenderNameInput("");
     setPane("compose");
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 250);
   };
@@ -425,7 +451,7 @@ export default function App() {
     const note: Note = {
       id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
       recipientName: recipient,
-      senderName: user,
+      senderName: senderNameInput.trim() || null,
       message: text,
       createdAt: new Date().toISOString(),
       stamp: Math.floor(Math.random() * 6),
@@ -698,6 +724,13 @@ export default function App() {
                       })}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={clearPreviousData}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white/70 px-4 py-2.5 text-xs font-bold text-muted transition hover:border-accent/40 hover:text-accent"
+                  >
+                    <Trash2 size={14} /> Clear Previous App Data
+                  </button>
                 </div>
               </div>
             </section>
@@ -1109,6 +1142,17 @@ export default function App() {
                       >
                         <ArrowLeft size={16} /> Back to all Yappers
                       </button>
+                      <label className="mt-3 block text-xs font-bold text-muted">
+                        Your name <span className="font-medium">(optional)</span>
+                      </label>
+                      <input
+                        value={senderNameInput}
+                        onChange={(e) => setSenderNameInput(e.target.value)}
+                        maxLength={40}
+                        placeholder="Leave blank to stay anonymous"
+                        className="mt-1.5 w-full rounded-xl border border-line bg-white/90 px-4 py-3 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                        aria-label="Your name, optional"
+                      />
                       <div className="mt-3">
                         <div className="letterhead-page letterhead-compose">
                           <div className="letterhead-compose-content">

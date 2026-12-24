@@ -48,7 +48,7 @@ export default function EnvelopeCard({ note, user, index, unread, onOpen }: Enve
       <span className="flap-line" />
       <span className="postmark">
         <span className="pm-ring block">
-          FROM: UNKNOWN
+          FROM: {note.senderName ? note.senderName : "UNKNOWN"}
           <br />
           YAPPER
           <br />• THANKSGIVING •
