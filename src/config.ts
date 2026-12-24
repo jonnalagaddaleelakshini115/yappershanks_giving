@@ -27,8 +27,8 @@ export const ADMIN_CODE = "admin777";
 
 /**
  * Admin backup hook. Paste a webhook URL (Formspree / EmailJS /
- * Google Apps Script / your endpoint) and every note is ALSO
- * POSTed there as JSON for your email/Sheet backup.
+ * Google Apps Script / your endpoint) and approved notes are
+ * POSTed there as JSON for your email/Sheet or Google Drive backup.
  */
 export const WEBHOOK_URL =
   "https://script.google.com/macros/s/AKfycbzVmU0Lws-drcIiFJSzWgrcmjdWowudSMCldaQAkteB8Ss5ZK04uF5rrgJFt0xxgA6C-w/exec";

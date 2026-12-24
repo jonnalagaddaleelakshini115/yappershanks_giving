@@ -415,7 +415,11 @@ export default function App() {
     const target = notes.find((n) => n.id === id);
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, status } : n)));
     if (target) {
-      void upsertNoteToCloud({ ...target, status });
+      const reviewedNote = { ...target, status };
+      void upsertNoteToCloud(reviewedNote);
+      if (status === "approved") {
+        void onNoteSubmitted(reviewedNote);
+      }
     }
     showToast(status === "approved" ? "Approved" : "Rejected");
   };
@@ -618,7 +622,6 @@ export default function App() {
     };
     setNotes((prev) => [...prev, note]);
     void upsertNoteToCloud(note);
-    void onNoteSubmitted(note);
 
     const newCount = myState.sentCount + 1;
     updateMyState((s) => ({
