@@ -26,8 +26,8 @@ export function titleCase(name: string): string {
     .join(" ");
 }
 
-/** 0 = Post box is unlocked immediately without needing to send letters first. */
-export const MIN_REQUIRED = 0;
+/** Minimum number of letters a Yapper must send before opening their post box. */
+export const MIN_REQUIRED = 3;
 
 /** Letter limit: 5,000 words (with a 35,000 character safety cap). */
 export const MAX_WORDS = 5000;

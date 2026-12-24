@@ -146,7 +146,7 @@ export default function App() {
 
   const wordCount = useMemo(() => countWords(message), [message]);
   const myState: UserState = user ? (states[user] ?? emptyUserState()) : emptyUserState();
-  const unlocked = MIN_REQUIRED === 0 || myState.sentCount >= MIN_REQUIRED;
+  const unlocked = myState.sentCount >= MIN_REQUIRED;
   const letters = useMemo(
     () =>
       user
@@ -442,7 +442,7 @@ export default function App() {
       sentCount: s.sentCount + 1,
       sentToList: s.sentToList.includes(recipient) ? s.sentToList : [...s.sentToList, recipient],
     }));
-    const just = MIN_REQUIRED > 0 && !wasUnlocked && newCount >= MIN_REQUIRED;
+    const just = !wasUnlocked && newCount >= MIN_REQUIRED;
     if (just) setPendingUnlock(true);
     setJustUnlocked(just);
 
@@ -466,6 +466,11 @@ export default function App() {
   };
 
   const openLetter = (idx: number) => {
+    if (!unlocked) {
+      const remaining = MIN_REQUIRED - myState.sentCount;
+      showToast(`Chained shut! Write ${remaining} more letter${remaining === 1 ? "" : "s"} to get your key.`);
+      return;
+    }
     const note = letters[idx];
     if (!note) return;
     setLetterIdx(idx);
@@ -719,7 +724,9 @@ export default function App() {
                   {[
                     <>Pick a Yapper. Drop an anonymous note (up to {MAX_WORDS.toLocaleString()} words).</>,
                     <>Keep it real. No snitching.</>,
-                    <>Check your post box anytime to read approved notes sent to you.</>,
+                    <>
+                      Write at least <b className="font-semibold text-accent">{MIN_REQUIRED} letters</b> to unlock and open your post box.
+                    </>,
                     <>
                       Come back anytime.{" "}
                       <b className="font-semibold text-accent">Write another!</b>
@@ -1214,7 +1221,22 @@ export default function App() {
                   </div>
 
                   <div>
-                    <div>
+                    {!unlocked ? (
+                      <div className="glass mt-5 rounded-3xl p-7 text-center">
+                        <Lock size={40} className="mx-auto text-accent" strokeWidth={1.8} />
+                        <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">
+                          Your post box is chained shut
+                        </h3>
+                        <p className="mt-2 text-sm font-medium text-muted">
+                          Send {MIN_REQUIRED - myState.sentCount} more letter
+                          {MIN_REQUIRED - myState.sentCount === 1 ? "" : "s"} to unlock it.
+                        </p>
+                        <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-accent">
+                          {myState.sentCount} / {MIN_REQUIRED} letters sent
+                        </p>
+                      </div>
+                    ) : (
+                      <div>
                       <span className="inline-block rounded-full border border-accent/25 bg-accent-soft px-5 py-2.5 text-sm font-bold text-accent">
                         You've got {letters.length} letter
                         {letters.length === 1 ? "" : "s"} in your box
@@ -1253,7 +1275,8 @@ export default function App() {
                           </p>
                         </div>
                       )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
