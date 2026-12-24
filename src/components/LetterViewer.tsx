@@ -65,7 +65,7 @@ async function downloadCard(note: Note, user: string, index: number) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#7C7468";
   ctx.font = "700 38px Caveat, cursive";
-  ctx.fillText(note.senderName ? `— ${note.senderName}` : "— an anonymous Chaotic Yapper", 120, 1190);
+  ctx.fillText(note.senderName ? `— ${note.senderName}` : "— Chaotic Yapper", 120, 1190);
   ctx.font = "700 22px Inter, sans-serif";
   const dateStr = new Intl.DateTimeFormat(undefined, {
     month: "long",
@@ -131,7 +131,7 @@ export default function LetterViewer({
                   {note.message}
                 </p>
                 <div className="font-hand mt-3 text-[17px] leading-snug text-muted">
-                  {note.senderName ? `— ${note.senderName}` : "— an anonymous Chaotic Yapper"}
+                  {note.senderName ? `— ${note.senderName}` : "— Chaotic Yapper"}
                   <br />
                   <span className="text-[13px]">{dateStr}</span>
                 </div>

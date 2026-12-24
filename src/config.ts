@@ -30,6 +30,7 @@ export function titleCase(name: string): string {
 export const MIN_REQUIRED = 3;
 
 /** Letter limit: 5,000 words (with a 35,000 character safety cap). */
+export const MIN_WORDS = 100;
 export const MAX_WORDS = 5000;
 export const MAX_CHARS = 35000;
 

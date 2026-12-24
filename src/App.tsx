@@ -18,7 +18,6 @@ import {
   Search,
   ShieldCheck,
   Sun,
-  Trash2,
   Volume2,
   VolumeX,
   X,
@@ -26,6 +25,7 @@ import {
 import {
   ADMIN_CODE,
   MAX_CHARS,
+  MIN_WORDS,
   MAX_WORDS,
   MIN_REQUIRED,
   YAPPERS,
@@ -41,10 +41,8 @@ import {
   loadCurrentUser,
   loadNotes,
   loadUserStates,
-  NOTES_KEY,
   saveNotes,
   saveUserStates,
-  STATE_KEY,
   upsertNoteToCloud,
   upsertUserStateToCloud,
   USER_KEY,
@@ -131,6 +129,7 @@ export default function App() {
   const [view, setView] = useState<MainView>("write");
   const [pane, setPane] = useState<WritePane>("list");
   const [recipientQuery, setRecipientQuery] = useState("");
+  const [newRecipientName, setNewRecipientName] = useState("");
   const [composeRecipient, setComposeRecipient] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [senderNameInput, setSenderNameInput] = useState("");
@@ -277,6 +276,7 @@ export default function App() {
 
   const enterAsUser = (memberName: string) => {
     setUser(memberName);
+    setSenderNameInput(titleCase(memberName));
     localStorage.setItem(USER_KEY, memberName);
     sessionStorage.setItem(`ct_access_${memberName}`, "granted");
     setScreen("rules");
@@ -367,27 +367,6 @@ export default function App() {
     setScreen("welcome");
   };
 
-  const clearPreviousData = () => {
-    if (!window.confirm("Clear all saved letters and Yapper data on this device?")) return;
-
-    localStorage.removeItem(NOTES_KEY);
-    localStorage.removeItem(STATE_KEY);
-    localStorage.removeItem(USER_KEY);
-    sessionStorage.clear();
-    setNotes([]);
-    setStates({});
-    setUser(null);
-    setNameInput("");
-    setCode("");
-    setCodeError(false);
-    setMessage("");
-    setSenderNameInput("");
-    setView("write");
-    setPane("list");
-    setScreen("welcome");
-    showToast("Previous app data cleared.");
-  };
-
   const updateMyState = (updater: (s: UserState) => UserState) => {
     if (!user) return;
     setStates((prev) => {
@@ -401,8 +380,34 @@ export default function App() {
   const openCompose = (name: string) => {
     setComposeRecipient(name);
     setMessage("");
+    setSenderNameInput((current) => current || (user ? titleCase(user) : ""));
     setPane("compose");
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 250);
+  };
+
+  const addRecipient = () => {
+    const name = newRecipientName.trim().toUpperCase();
+    if (name.length < 2) {
+      showToast("Enter a recipient name (at least 2 characters).");
+      return;
+    }
+    if (name === user) {
+      showToast("You cannot send a letter to yourself.");
+      return;
+    }
+    if (allMembers.includes(name)) {
+      setRecipientQuery(name);
+      setNewRecipientName("");
+      showToast(`${titleCase(name)} is already in the list.`);
+      return;
+    }
+
+    const nextState = emptyUserState();
+    setStates((prev) => ({ ...prev, [name]: nextState }));
+    void upsertUserStateToCloud(name, nextState);
+    setRecipientQuery(name);
+    setNewRecipientName("");
+    showToast(`${titleCase(name)} added.`);
   };
 
   const insertPrompt = (text: string) => {
@@ -425,8 +430,17 @@ export default function App() {
   const sendNote = async () => {
     if (sealStage !== null || !composeRecipient || !user) return;
     const text = message.trim();
+    if (!senderNameInput.trim()) {
+      showToast("Enter your name before sending.");
+      return;
+    }
     if (text.length < 2) {
       showToast("Write at least a sentence first!");
+      textareaRef.current?.focus();
+      return;
+    }
+    if (countWords(text) < MIN_WORDS) {
+      showToast(`Write at least ${MIN_WORDS} words before sending.`);
       textareaRef.current?.focus();
       return;
     }
@@ -723,13 +737,6 @@ export default function App() {
                       })}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={clearPreviousData}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white/70 px-4 py-2.5 text-xs font-bold text-muted transition hover:border-accent/40 hover:text-accent"
-                  >
-                    <Trash2 size={14} /> Clear Previous App Data
-                  </button>
                 </div>
               </div>
             </section>
@@ -754,7 +761,9 @@ export default function App() {
                 </h2>
                 <div className="mt-6 space-y-3 text-left">
                   {[
-                    <>Pick a Yapper. Drop an anonymous note (up to {MAX_WORDS.toLocaleString()} words).</>,
+                    <>
+                      Pick a Yapper. Write {MIN_WORDS}–{MAX_WORDS.toLocaleString()} words and add your name.
+                    </>,
                     <>Keep it real. No snitching.</>,
                     <>
                       Write at least <b className="font-semibold text-accent">{MIN_REQUIRED} letters</b> to unlock and open your post box.
@@ -887,7 +896,7 @@ export default function App() {
                     <article key={note.id} className="glass rounded-2xl p-5">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="font-bold text-ink">
-                          From: {note.senderName || "Anonymous"} → To: {note.recipientName}
+                          From: {note.senderName || "Name not provided"} → To: {note.recipientName}
                         </span>
                         <span className="flex-none text-xs font-medium text-muted">
                           {new Intl.DateTimeFormat(undefined, {
@@ -935,7 +944,7 @@ export default function App() {
                       >
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-bold text-ink">
-                            From: {note.senderName || "Anonymous"} → To: {note.recipientName}
+                            From: {note.senderName || "Name not provided"} → To: {note.recipientName}
                           </span>
                           <span className="ml-2 text-xs font-medium text-muted">
                             {new Intl.DateTimeFormat(undefined, {
@@ -974,7 +983,7 @@ export default function App() {
                       >
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-bold text-ink">
-                            From: {note.senderName || "Anonymous"} → To: {note.recipientName}
+                            From: {note.senderName || "Name not provided"} → To: {note.recipientName}
                           </span>
                           <span className="ml-2 text-xs font-medium text-muted">
                             {new Intl.DateTimeFormat(undefined, {
@@ -1078,13 +1087,13 @@ export default function App() {
                         </span>
                       </div>
                       <label className="mt-3 block text-xs font-bold text-muted">
-                        Your name <span className="font-medium">(optional)</span>
+                        Your name <span className="font-medium">(required)</span>
                       </label>
                       <input
                         value={senderNameInput}
                         onChange={(e) => setSenderNameInput(e.target.value)}
                         maxLength={40}
-                        placeholder="Leave blank to stay anonymous"
+                        placeholder="Enter your name"
                         autoComplete="name"
                         className="mt-1.5 w-full max-w-md rounded-xl border border-line bg-white/90 px-4 py-3 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
                         aria-label="Your name, optional"
@@ -1102,6 +1111,29 @@ export default function App() {
                           className="w-full rounded-xl border border-line bg-white/85 py-3 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
                           aria-label="Search a yapper"
                         />
+                      </div>
+
+                      <div className="mt-3 flex max-w-md gap-2">
+                        <input
+                          value={newRecipientName}
+                          onChange={(e) => setNewRecipientName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") addRecipient();
+                          }}
+                          maxLength={40}
+                          placeholder="Add another recipient name…"
+                          autoComplete="off"
+                          className="min-w-0 flex-1 rounded-xl border border-line bg-white/90 px-4 py-3 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                          aria-label="New recipient name"
+                        />
+                        <button
+                          type="button"
+                          onClick={addRecipient}
+                          disabled={newRecipientName.trim().length < 2}
+                          className="rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Add
+                        </button>
                       </div>
 
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1163,7 +1195,7 @@ export default function App() {
                               maxLength={MAX_CHARS}
                               placeholder={`Dear ${titleCase(composeRecipient)},`}
                               className="font-hand min-h-[230px] w-full resize-none bg-transparent px-1 text-[24px] leading-[32px] text-ink outline-none placeholder:text-accent/65"
-                              aria-label="Your anonymous message"
+                              aria-label="Your letter message"
                             />
                             <div
                               className={cn(
@@ -1172,6 +1204,11 @@ export default function App() {
                               )}
                             >
                               {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} words
+                              {wordCount < MIN_WORDS && (
+                                <span className="ml-2 text-accent">
+                                  · {MIN_WORDS - wordCount} more needed
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1192,7 +1229,7 @@ export default function App() {
                             </button>
                           ))}
                         </div>
-                        {message.trim().length >= 2 ? (
+                        {wordCount >= MIN_WORDS && senderNameInput.trim() ? (
                           <div className="mt-4 w-full">
                             <SlideToConfirmButton
                               key={composeRecipient}
@@ -1208,7 +1245,9 @@ export default function App() {
                             disabled
                             className={cn(btnPrimary, "mt-4 w-full")}
                           >
-                            Write your letter to slide &amp; send
+                            {!senderNameInput.trim()
+                              ? "Enter your name to slide & send"
+                              : `Write ${MIN_WORDS - wordCount} more word${MIN_WORDS - wordCount === 1 ? "" : "s"} to slide & send`}
                           </button>
                         )}
                       </div>
