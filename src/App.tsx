@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import {
   ADMIN_CODE,
+  YAPPER_ADMIN_NAME,
+  YAPPER_ADMIN_PASSWORD,
   MAX_CHARS,
   MIN_WORDS,
   MAX_WORDS,
@@ -97,6 +99,9 @@ export default function App() {
     return u && sessionStorage.getItem(`ct_access_${u}`) === "granted" ? u : null;
   });
   const [screen, setScreen] = useState<Screen>(() => {
+    if (typeof window !== "undefined" && window.location.pathname === "/yapper") {
+      return sessionStorage.getItem("ct_yapper") === "granted" ? "admin" : "adminGate";
+    }
     if (typeof window !== "undefined" && window.location.pathname === "/admin") {
       return sessionStorage.getItem("ct_admin") === "granted" ? "admin" : "adminGate";
     }
@@ -104,6 +109,9 @@ export default function App() {
   });
   const [adminCode, setAdminCode] = useState("");
   const [adminError, setAdminError] = useState(false);
+  const [yapperName, setYapperName] = useState("");
+  const [yapperPassword, setYapperPassword] = useState("");
+  const [yapperError, setYapperError] = useState(false);
   const [notes, setNotes] = useState<Note[]>(() => loadNotes());
   const [states, setStates] = useState<Record<string, UserState>>(() => loadUserStates());
 
@@ -366,8 +374,26 @@ export default function App() {
     }
   };
 
+  const isYapperRoute =
+    typeof window !== "undefined" && window.location.pathname === "/yapper";
+
+  const attemptYapperLogin = () => {
+    if (
+      yapperName.trim().toLowerCase() === YAPPER_ADMIN_NAME.toLowerCase() &&
+      yapperPassword === YAPPER_ADMIN_PASSWORD
+    ) {
+      sessionStorage.setItem("ct_yapper", "granted");
+      setYapperError(false);
+      setScreen("admin");
+    } else {
+      setYapperError(true);
+      showToast("Wrong Yapper login.");
+    }
+  };
+
   const logoutAdmin = () => {
     sessionStorage.removeItem("ct_admin");
+    sessionStorage.removeItem("ct_yapper");
     setAdminCode("");
     setAdminError(false);
     window.history.replaceState({}, "", "/");
@@ -870,6 +896,16 @@ export default function App() {
                       >
                         Admin
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.history.pushState({}, "", "/yapper");
+                          setScreen("adminGate");
+                        }}
+                        className="rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-bold text-accent transition hover:bg-accent hover:text-white"
+                      >
+                        Yapper
+                      </button>
                       {allMembers.map((y) => {
                         const isRegistered = Boolean(states[y]?.password);
                         return (
@@ -968,40 +1004,92 @@ export default function App() {
                   <ShieldCheck size={26} strokeWidth={2} />
                 </span>
                 <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink">
-                  Admin
+                  {isYapperRoute ? "Yapper Admin" : "Admin"}
                 </h1>
-                <div className={cn("relative mt-5", adminError && "shake-x")}>
-                  <KeyRound
-                    size={16}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-                  />
-                  <input
-                    type="password"
-                    value={adminCode}
-                    autoFocus
-                    onChange={(e) => {
-                      setAdminCode(e.target.value);
-                      setAdminError(false);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") attemptAdmin();
-                    }}
-                    placeholder="Admin code"
-                    autoComplete="off"
-                    className="w-full rounded-xl border border-line bg-white/90 py-3.5 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
-                    aria-label="Admin code"
-                  />
-                </div>
-                {adminError && (
-                  <p className="mt-2 text-[13px] font-semibold text-accent">Wrong code</p>
+                {isYapperRoute ? (
+                  <>
+                    <div className={cn("mt-5", yapperError && "shake-x")}>
+                      <input
+                        type="text"
+                        value={yapperName}
+                        autoFocus
+                        onChange={(e) => {
+                          setYapperName(e.target.value);
+                          setYapperError(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") attemptYapperLogin();
+                        }}
+                        placeholder="Yapper"
+                        autoComplete="username"
+                        className="w-full rounded-xl border border-line bg-white/90 px-4 py-3.5 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                        aria-label="Yapper name"
+                      />
+                      <input
+                        type="password"
+                        value={yapperPassword}
+                        onChange={(e) => {
+                          setYapperPassword(e.target.value);
+                          setYapperError(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") attemptYapperLogin();
+                        }}
+                        placeholder="Password"
+                        autoComplete="current-password"
+                        className="mt-3 w-full rounded-xl border border-line bg-white/90 px-4 py-3.5 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                        aria-label="Yapper password"
+                      />
+                    </div>
+                    {yapperError && (
+                      <p className="mt-2 text-[13px] font-semibold text-accent">
+                        Wrong Yapper login
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={attemptYapperLogin}
+                      className={cn(btnPrimary, "mt-4 w-full")}
+                    >
+                      Enter
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className={cn("relative mt-5", adminError && "shake-x")}>
+                      <KeyRound
+                        size={16}
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                      />
+                      <input
+                        type="password"
+                        value={adminCode}
+                        autoFocus
+                        onChange={(e) => {
+                          setAdminCode(e.target.value);
+                          setAdminError(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") attemptAdmin();
+                        }}
+                        placeholder="Admin code"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-line bg-white/90 py-3.5 pl-11 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                        aria-label="Admin code"
+                      />
+                    </div>
+                    {adminError && (
+                      <p className="mt-2 text-[13px] font-semibold text-accent">Wrong code</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={attemptAdmin}
+                      className={cn(btnPrimary, "mt-4 w-full")}
+                    >
+                      Enter
+                    </button>
+                  </>
                 )}
-                <button
-                  type="button"
-                  onClick={attemptAdmin}
-                  className={cn(btnPrimary, "mt-4 w-full")}
-                >
-                  Enter
-                </button>
                 <button
                   type="button"
                   onClick={() => {
