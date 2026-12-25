@@ -109,6 +109,7 @@ export default function App() {
   const [adminError, setAdminError] = useState(false);
   const [notes, setNotes] = useState<Note[]>(() => loadNotes());
   const [states, setStates] = useState<Record<string, UserState>>(() => loadUserStates());
+  const [authHydrated, setAuthHydrated] = useState(false);
 
   /* ---------- combine preset YAPPERS + anyone registered in Supabase ---------- */
   const allMembers = useMemo(() => {
@@ -194,17 +195,24 @@ export default function App() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [cloudNotes, cloudStates] = await Promise.all([
-        fetchNotesFromCloud(),
-        fetchUserStatesFromCloud(),
+      const cloudResult = await Promise.race([
+        Promise.all([fetchNotesFromCloud(), fetchUserStatesFromCloud()]),
+        new Promise<[null, null]>((resolve) =>
+          window.setTimeout(() => resolve([null, null]), 8000),
+        ),
       ]);
+      const [cloudNotes, cloudStates] = cloudResult;
       if (!active) return;
       if (cloudNotes) {
         setNotes(cloudNotes);
       }
       if (cloudStates) {
-        setStates(cloudStates);
+        setStates((localStates) => ({
+          ...localStates,
+          ...cloudStates,
+        }));
       }
+      setAuthHydrated(true);
     })();
     return () => {
       active = false;
@@ -877,11 +885,15 @@ export default function App() {
 
                   <button
                     type="button"
-                    disabled={!selectedName || code.trim().length < 4}
+                    disabled={!authHydrated || !selectedName || code.trim().length < 4}
                     onClick={handleAuthSubmit}
                     className={cn(btnPrimary, "mt-5 w-full")}
                   >
-                    {authTab === "register" ? "Set Password & Enter" : "Log In"}
+                    {!authHydrated
+                      ? "Loading account..."
+                      : authTab === "register"
+                        ? "Set Password & Enter"
+                        : "Log In"}
                   </button>
 
                   <div className="mt-5 border-t border-line pt-4 text-center">
