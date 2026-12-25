@@ -22,43 +22,23 @@ interface LetterViewerProps {
 async function downloadCard(note: Note, user: string, index: number) {
   const W = 1080;
   const H = 1350;
-  const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
-  const ctx = cv.getContext("2d");
-  if (!ctx) return;
   const letterhead = new Image();
   letterhead.src = "/letterhead.png";
   await new Promise<void>((resolve) => {
     letterhead.onload = () => resolve();
     letterhead.onerror = () => resolve();
   });
-  if (letterhead.complete && letterhead.naturalWidth) {
-    ctx.drawImage(letterhead, 0, 0, W, H);
-  } else {
-    ctx.fillStyle = "#FFFDF7";
-    ctx.fillRect(0, 0, W, H);
-  }
 
-  const displayName =
-    note.recipientName === SHARED_RECIPIENT
-      ? "Yappers — Group Letter"
-      : note.recipientName === BRUNDAM_RECIPIENT
-        ? "Brundam — Group Letter"
-      : titleCase(user);
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#7A1E2B";
-  ctx.font = "700 54px Caveat, cursive";
-  ctx.fillText(`Dear ${displayName},`, 120, 470);
-
-  ctx.font = "46px Caveat, cursive";
-  ctx.fillStyle = "#211A17";
   const words = note.message.split(/\s+/);
   const lines: string[] = [];
   let line = "";
+  const tempCanvas = document.createElement("canvas");
+  const tempContext = tempCanvas.getContext("2d");
+  if (!tempContext) return;
+  tempContext.font = "46px Caveat, cursive";
   words.forEach((w) => {
     const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > W - 240 && line) {
+    if (tempContext.measureText(test).width > W - 240 && line) {
       lines.push(line);
       line = w;
     } else {
@@ -66,26 +46,84 @@ async function downloadCard(note: Note, user: string, index: number) {
     }
   });
   if (line) lines.push(line);
-  lines.slice(0, 13).forEach((l, i) => ctx.fillText(l, 120, 550 + i * 58));
 
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#7C7468";
-  ctx.font = "700 38px Caveat, cursive";
-  ctx.fillText("— Anonymous", 120, 1190);
-  ctx.font = "700 22px Inter, sans-serif";
+  const firstPageLines = 12;
+  const continuationLines = 16;
+  const pageLineGroups: string[][] = [];
+  if (lines.length === 0) {
+    pageLineGroups.push([]);
+  } else {
+    pageLineGroups.push(lines.slice(0, firstPageLines));
+    let offset = firstPageLines;
+    while (offset < lines.length) {
+      pageLineGroups.push(lines.slice(offset, offset + continuationLines));
+      offset += continuationLines;
+    }
+  }
+
   const dateStr = new Intl.DateTimeFormat(undefined, {
     month: "long",
     day: "numeric",
     year: "numeric",
   }).format(new Date(note.createdAt));
-  ctx.fillText(dateStr.toUpperCase(), 120, 1235);
+  const displayName =
+    note.recipientName === SHARED_RECIPIENT
+      ? "Yappers — Group Letter"
+      : note.recipientName === BRUNDAM_RECIPIENT
+        ? "Brundam — Group Letter"
+        : titleCase(user);
 
   const pdf = new jsPDF({
     orientation: "portrait",
     unit: "px",
     format: [W, H],
   });
-  pdf.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, W, H);
+
+  pageLineGroups.forEach((pageLines, pageIndex) => {
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+
+    if (letterhead.complete && letterhead.naturalWidth) {
+      ctx.drawImage(letterhead, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = "#FFFDF7";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#7A1E2B";
+    ctx.font = "700 54px Caveat, cursive";
+    if (pageIndex === 0) {
+      ctx.fillText(`Dear ${displayName},`, 120, 470);
+    } else {
+      ctx.fillText("Dear " + displayName + ",", 120, 360);
+    }
+
+    ctx.font = "46px Caveat, cursive";
+    ctx.fillStyle = "#211A17";
+    const startY = pageIndex === 0 ? 550 : 430;
+    pageLines.forEach((text, lineIndex) => {
+      ctx.fillText(text, 120, startY + lineIndex * 58);
+    });
+
+    if (pageIndex === pageLineGroups.length - 1) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#7C7468";
+      ctx.font = "700 38px Caveat, cursive";
+      ctx.fillText("— Anonymous", 120, 1190);
+      ctx.font = "700 22px Inter, sans-serif";
+      ctx.fillText(dateStr.toUpperCase(), 120, 1235);
+    }
+
+    if (pageIndex > 0) {
+      pdf.addPage([W, H], "portrait");
+    }
+    pdf.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, W, H);
+  });
+
   pdf.save(`chaotic-thanksgiving-letter-${index + 1}.pdf`);
 }
 
