@@ -496,7 +496,7 @@ export default function App() {
           readIds: Array.from(
             new Set([...targetState.readIds, ...sourceState.readIds]),
           ),
-          password: sourceState.password ?? targetState.password,
+          password: targetState.password ?? sourceState.password,
         }
       : sourceState;
     setStates((prev) => {
