@@ -5,6 +5,20 @@ export const NOTES_KEY = "chaotic_yappers_notes_v2";
 export const STATE_KEY = "chaotic_yappers_userState_v2";
 export const USER_KEY = "chaotic_yappers_currentUser_v1";
 
+export function normalizeName(name: string): string {
+  const normalized = name.trim().replace(/\s+/g, " ").toUpperCase();
+  if (
+    normalized === "VISHNU" ||
+    normalized === "VISHNU [TEGA]" ||
+    normalized === "VISHNU [THEGA]" ||
+    normalized === "VISHNU [MERUPU THEEGA]" ||
+    normalized === "VISHNU [MERUPU THEGA]"
+  ) {
+    return "VISHNU THEEGA";
+  }
+  return normalized;
+}
+
 export const emptyUserState = (): UserState => ({
   sentCount: 0,
   sentToList: [],
@@ -14,7 +28,8 @@ export const emptyUserState = (): UserState => ({
 
 export function loadCurrentUser(): string | null {
   try {
-    return localStorage.getItem(USER_KEY);
+    const name = localStorage.getItem(USER_KEY);
+    return name ? normalizeName(name) : null;
   } catch {
     return null;
   }
@@ -40,7 +55,13 @@ export function saveNotes(notes: Note[]): void {
 export function loadUserStates(): Record<string, UserState> {
   try {
     const raw = localStorage.getItem(STATE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, UserState>) : {};
+    if (!raw) return {};
+    const stored = JSON.parse(raw) as Record<string, UserState>;
+    const normalized: Record<string, UserState> = {};
+    for (const [name, state] of Object.entries(stored)) {
+      normalized[normalizeName(name)] = state;
+    }
+    return normalized;
   } catch {
     return {};
   }
@@ -67,7 +88,7 @@ export async function fetchNotesFromCloud(): Promise<Note[] | null> {
 
   return data.map((row) => ({
     id: row.id,
-    recipientName: row.recipient_name,
+    recipientName: normalizeName(row.recipient_name),
     senderName: row.sender_name ?? null,
     message: row.message,
     createdAt: row.created_at,
@@ -82,7 +103,7 @@ export async function upsertNoteToCloud(note: Note): Promise<void> {
 
   const { error } = await supabase.from("notes").upsert({
     id: note.id,
-    recipient_name: note.recipientName,
+    recipient_name: normalizeName(note.recipientName),
     sender_name: senderName,
     message: note.message,
     created_at: note.createdAt,
@@ -105,7 +126,7 @@ export async function fetchUserStatesFromCloud(): Promise<Record<string, UserSta
 
   const map: Record<string, UserState> = {};
   for (const row of data) {
-    map[row.user_name] = {
+    map[normalizeName(row.user_name)] = {
       sentCount: row.sent_count ?? 0,
       sentToList: Array.isArray(row.sent_to_list) ? row.sent_to_list : [],
       readIds: Array.isArray(row.read_ids) ? row.read_ids : [],
@@ -117,7 +138,7 @@ export async function fetchUserStatesFromCloud(): Promise<Record<string, UserSta
 
 export async function upsertUserStateToCloud(userName: string, state: UserState): Promise<void> {
   const { error } = await supabase.from("user_states").upsert({
-    user_name: userName,
+    user_name: normalizeName(userName),
     sent_count: state.sentCount,
     sent_to_list: state.sentToList,
     read_ids: state.readIds,

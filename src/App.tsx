@@ -44,6 +44,7 @@ import {
   loadCurrentUser,
   loadNotes,
   loadUserStates,
+  normalizeName,
   deleteUserStateFromCloud,
   clearAllAppDataFromCloud,
   saveNotes,
@@ -115,11 +116,11 @@ export default function App() {
   const allMembers = useMemo(() => {
     const set = new Set(
       YAPPERS
-        .map((n) => n.trim().toUpperCase())
+        .map((n) => normalizeName(n))
         .filter((name) => !isRemovedAccount(states[name]?.password)),
     );
     for (const key of Object.keys(states)) {
-      const clean = key.trim().toUpperCase();
+      const clean = normalizeName(key);
       if (clean && !isRemovedAccount(states[key]?.password)) set.add(clean);
     }
     return Array.from(set);
@@ -131,7 +132,7 @@ export default function App() {
   const [showCode, setShowCode] = useState(false);
   const [codeError, setCodeError] = useState(false);
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
-  const typedName = nameInput.trim().toUpperCase();
+  const typedName = normalizeName(nameInput);
   const isExistingMember = allMembers.includes(typedName);
   const selectedName =
     authTab === "register"
@@ -175,10 +176,10 @@ export default function App() {
         ? notes
             .filter(
               (n) =>
-                (n.recipientName === user ||
-                  n.recipientName === SHARED_RECIPIENT ||
-                  (n.recipientName === BRUNDAM_RECIPIENT &&
-                    isBrundamMember(user))) &&
+                (normalizeName(n.recipientName) === normalizeName(user) ||
+                  normalizeName(n.recipientName) === SHARED_RECIPIENT ||
+                  (normalizeName(n.recipientName) === BRUNDAM_RECIPIENT &&
+                    isBrundamMember(normalizeName(user)))) &&
                 (n.status ?? "approved") === "approved",
             )
             .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
@@ -296,7 +297,7 @@ export default function App() {
   /* ---------- handlers ---------- */
   const handleNameChange = (v: string) => {
     setNameInput(v);
-    const upper = v.trim().toUpperCase();
+    const upper = normalizeName(v);
     setCodeError(false);
     if (allMembers.includes(upper) && states[upper]?.password) {
       setAuthTab("login");
@@ -304,15 +305,16 @@ export default function App() {
   };
 
   const enterAsUser = (memberName: string) => {
-    setUser(memberName);
-    setSenderNameInput(titleCase(memberName));
-    localStorage.setItem(USER_KEY, memberName);
-    sessionStorage.setItem(`ct_access_${memberName}`, "granted");
+    const canonicalName = normalizeName(memberName);
+    setUser(canonicalName);
+    setSenderNameInput(titleCase(canonicalName));
+    localStorage.setItem(USER_KEY, canonicalName);
+    sessionStorage.setItem(`ct_access_${canonicalName}`, "granted");
     setScreen("rules");
   };
 
   const handleAuthSubmit = () => {
-    const cleanName = nameInput.trim().toUpperCase();
+    const cleanName = normalizeName(nameInput);
     if (cleanName.length < 2) {
       showToast("Enter your name (at least 2 characters).");
       return;
@@ -551,6 +553,7 @@ export default function App() {
   };
 
   const openCompose = (name: string) => {
+    name = normalizeName(name);
     if (isGroupRecipient(name)) {
       if (myState.sentToList.includes(name)) {
         showToast(`You have already sent your ${titleCase(name)} group letter.`);
@@ -565,7 +568,7 @@ export default function App() {
   };
 
   const addRecipient = () => {
-    const name = newRecipientName.trim().toUpperCase();
+    const name = normalizeName(newRecipientName);
     if (name.length < 2) {
       showToast("Enter a recipient name (at least 2 characters).");
       return;
@@ -628,7 +631,7 @@ export default function App() {
       showToast(`Please keep your letter within ${MAX_WORDS.toLocaleString()} words.`);
       return;
     }
-    const recipient = composeRecipient;
+    const recipient = normalizeName(composeRecipient);
     if (isGroupRecipient(recipient)) {
       if (myState.sentToList.includes(recipient)) {
         showToast(`You have already sent your ${titleCase(recipient)} group letter.`);
@@ -718,8 +721,8 @@ export default function App() {
   );
   const managedMembers = Array.from(
     new Set([
-      ...YAPPERS.map((name) => name.trim().toUpperCase()),
-      ...Object.keys(states).filter((name) => name.trim()),
+      ...YAPPERS.map((name) => normalizeName(name)),
+      ...Object.keys(states).map((name) => normalizeName(name)).filter((name) => name),
     ]),
   ).sort();
 
