@@ -8,6 +8,7 @@ export const USER_KEY = "chaotic_yappers_currentUser_v1";
 export function normalizeName(name: string): string {
   const normalized = name.trim().replace(/\s+/g, " ").toUpperCase();
   const aliases: Record<string, string> = {
+    "CHAOTIC CUTIE": "CHANDRIKA PRIYA",
     "CHANDRIKA PRIYA [CHAOTIC CUTIE]": "CHANDRIKA PRIYA",
     "CHILDCHAPTHII": "CHILDCHAPATI",
     "YASHASWINI [CO-ADMIN]": "YASHASWINI",
