@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
+import { jsPDF } from "jspdf";
 import { BRUNDAM_RECIPIENT, SHARED_RECIPIENT, titleCase, type Note } from "@/config";
 import { cn } from "@/lib/cn";
 
@@ -79,10 +80,13 @@ async function downloadCard(note: Note, user: string, index: number) {
   }).format(new Date(note.createdAt));
   ctx.fillText(dateStr.toUpperCase(), 120, 1235);
 
-  const a = document.createElement("a");
-  a.download = `chaotic-thanksgiving-letter-${index + 1}.png`;
-  a.href = cv.toDataURL("image/png");
-  a.click();
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "px",
+    format: [W, H],
+  });
+  pdf.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, W, H);
+  pdf.save(`chaotic-thanksgiving-letter-${index + 1}.pdf`);
 }
 
 export default function LetterViewer({
@@ -196,7 +200,7 @@ export default function LetterViewer({
                 }}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-white/90 px-3 py-3 text-sm font-semibold text-ink shadow"
               >
-                <Download size={16} /> Download / Save Card
+                <Download size={16} /> Download / Save PDF
               </button>
             </div>
           </div>
