@@ -45,6 +45,7 @@ import {
   loadNotes,
   loadUserStates,
   normalizeName,
+  mergeUserStates,
   deleteUserStateFromCloud,
   clearAllAppDataFromCloud,
   saveNotes,
@@ -208,10 +209,9 @@ export default function App() {
         setNotes(cloudNotes);
       }
       if (cloudStates) {
-        setStates((localStates) => ({
-          ...localStates,
-          ...cloudStates,
-        }));
+        setStates((localStates) =>
+          mergeUserStates({ ...localStates, ...cloudStates }),
+        );
       }
       setAuthHydrated(true);
     })();

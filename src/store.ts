@@ -11,12 +11,37 @@ export function normalizeName(name: string): string {
     normalized === "VISHNU" ||
     normalized === "VISHNU [TEGA]" ||
     normalized === "VISHNU [THEGA]" ||
+    normalized === "VISHNU THEEGA" ||
+    normalized === "VISHNU THEGA" ||
     normalized === "VISHNU [MERUPU THEEGA]" ||
     normalized === "VISHNU [MERUPU THEGA]"
   ) {
     return "VISHNU THEEGA";
   }
   return normalized;
+}
+
+export function mergeUserStates(
+  states: Record<string, UserState>,
+): Record<string, UserState> {
+  const merged: Record<string, UserState> = {};
+  for (const [rawName, state] of Object.entries(states)) {
+    const name = normalizeName(rawName);
+    const previous = merged[name] ?? emptyUserState();
+    merged[name] = {
+      ...previous,
+      ...state,
+      sentCount: previous.sentCount + state.sentCount,
+      sentToList: Array.from(
+        new Set([...(previous.sentToList ?? []), ...(state.sentToList ?? [])]),
+      ),
+      readIds: Array.from(
+        new Set([...(previous.readIds ?? []), ...(state.readIds ?? [])]),
+      ),
+      password: previous.password ?? state.password,
+    };
+  }
+  return merged;
 }
 
 export const emptyUserState = (): UserState => ({
@@ -38,7 +63,12 @@ export function loadCurrentUser(): string | null {
 export function loadNotes(): Note[] {
   try {
     const raw = localStorage.getItem(NOTES_KEY);
-    return raw ? (JSON.parse(raw) as Note[]) : [];
+    if (!raw) return [];
+    const notes = JSON.parse(raw) as Note[];
+    return notes.map((note) => ({
+      ...note,
+      recipientName: normalizeName(note.recipientName),
+    }));
   } catch {
     return [];
   }
@@ -57,11 +87,7 @@ export function loadUserStates(): Record<string, UserState> {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return {};
     const stored = JSON.parse(raw) as Record<string, UserState>;
-    const normalized: Record<string, UserState> = {};
-    for (const [name, state] of Object.entries(stored)) {
-      normalized[normalizeName(name)] = state;
-    }
-    return normalized;
+    return mergeUserStates(stored);
   } catch {
     return {};
   }
@@ -133,7 +159,7 @@ export async function fetchUserStatesFromCloud(): Promise<Record<string, UserSta
       password: row.password ?? null,
     };
   }
-  return map;
+  return mergeUserStates(map);
 }
 
 export async function upsertUserStateToCloud(userName: string, state: UserState): Promise<void> {
