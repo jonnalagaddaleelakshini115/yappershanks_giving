@@ -20,8 +20,8 @@ interface LetterViewerProps {
 }
 
 async function downloadCard(note: Note, user: string, index: number) {
-  const W = 1080;
-  const H = 1350;
+  const W = 720;
+  const H = 900;
   const letterhead = new Image();
   letterhead.src = "/letterhead.png";
   await new Promise<void>((resolve) => {
@@ -35,10 +35,10 @@ async function downloadCard(note: Note, user: string, index: number) {
   const tempCanvas = document.createElement("canvas");
   const tempContext = tempCanvas.getContext("2d");
   if (!tempContext) return;
-  tempContext.font = "46px Caveat, cursive";
+  tempContext.font = "31px Caveat, cursive";
   words.forEach((w) => {
     const test = line ? `${line} ${w}` : w;
-    if (tempContext.measureText(test).width > W - 240 && line) {
+    if (tempContext.measureText(test).width > W - 160 && line) {
       lines.push(line);
       line = w;
     } else {
@@ -95,33 +95,33 @@ async function downloadCard(note: Note, user: string, index: number) {
 
     ctx.textAlign = "left";
     ctx.fillStyle = "#7A1E2B";
-    ctx.font = "700 54px Caveat, cursive";
+    ctx.font = "700 36px Caveat, cursive";
     if (pageIndex === 0) {
-      ctx.fillText(`Dear ${displayName},`, 120, 470);
+      ctx.fillText(`Dear ${displayName},`, 80, 313);
     } else {
-      ctx.fillText("Dear " + displayName + ",", 120, 360);
+      ctx.fillText("Dear " + displayName + ",", 80, 240);
     }
 
-    ctx.font = "46px Caveat, cursive";
+    ctx.font = "31px Caveat, cursive";
     ctx.fillStyle = "#211A17";
-    const startY = pageIndex === 0 ? 550 : 430;
+    const startY = pageIndex === 0 ? 367 : 287;
     pageLines.forEach((text, lineIndex) => {
-      ctx.fillText(text, 120, startY + lineIndex * 58);
+      ctx.fillText(text, 80, startY + lineIndex * 39);
     });
 
     if (pageIndex === pageLineGroups.length - 1) {
       ctx.textAlign = "left";
       ctx.fillStyle = "#7C7468";
-      ctx.font = "700 38px Caveat, cursive";
-      ctx.fillText("— Anonymous", 120, 1190);
-      ctx.font = "700 22px Inter, sans-serif";
-      ctx.fillText(dateStr.toUpperCase(), 120, 1235);
+      ctx.font = "700 25px Caveat, cursive";
+      ctx.fillText("— Anonymous", 80, 793);
+      ctx.font = "700 15px Inter, sans-serif";
+      ctx.fillText(dateStr.toUpperCase(), 80, 823);
     }
 
     if (pageIndex > 0) {
       pdf.addPage([W, H], "portrait");
     }
-    pdf.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, W, H);
+    pdf.addImage(cv.toDataURL("image/jpeg", 0.72), "JPEG", 0, 0, W, H);
   });
 
   pdf.save(`chaotic-thanksgiving-letter-${index + 1}.pdf`);
