@@ -313,7 +313,7 @@ export default function App() {
     setScreen("rules");
   };
 
-  const handleAuthSubmit = () => {
+  const handleAuthSubmit = async () => {
     const cleanName = normalizeName(nameInput);
     if (cleanName.length < 2) {
       showToast("Enter your name (at least 2 characters).");
@@ -326,7 +326,14 @@ export default function App() {
       return;
     }
 
-    const existingPass = states[cleanName]?.password;
+    let existingPass = states[cleanName]?.password;
+    if (authTab === "login") {
+      const cloudStates = await fetchUserStatesFromCloud();
+      if (cloudStates) {
+        setStates((current) => mergeUserStates({ ...current, ...cloudStates }));
+        existingPass = cloudStates[cleanName]?.password ?? existingPass;
+      }
+    }
 
     if (authTab === "register") {
       if (existingPass && !isPendingAccount(existingPass) && existingPass !== REMOVED_PASSWORD) {
@@ -875,7 +882,7 @@ export default function App() {
                         setCodeError(false);
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleAuthSubmit();
+                        if (e.key === "Enter") void handleAuthSubmit();
                       }}
                       placeholder={
                         authTab === "register"
@@ -898,15 +905,11 @@ export default function App() {
 
                   <button
                     type="button"
-                    disabled={!authHydrated || !selectedName || code.trim().length < 4}
-                    onClick={handleAuthSubmit}
+                    disabled={!selectedName || code.trim().length < 4}
+                    onClick={() => void handleAuthSubmit()}
                     className={cn(btnPrimary, "mt-5 w-full")}
                   >
-                    {!authHydrated
-                      ? "Loading account..."
-                      : authTab === "register"
-                        ? "Set Password & Enter"
-                        : "Log In"}
+                    {authTab === "register" ? "Set Password & Enter" : "Log In"}
                   </button>
 
                   <div className="mt-5 border-t border-line pt-4 text-center">
