@@ -48,6 +48,7 @@ import {
   mergeUserStates,
   deleteUserStateFromCloud,
   clearAllAppDataFromCloud,
+  mergeDuplicateAccountsInCloud,
   saveNotes,
   saveUserStates,
   upsertNoteToCloud,
@@ -302,6 +303,17 @@ export default function App() {
     if (allMembers.includes(upper) && states[upper]?.password) {
       setAuthTab("login");
     }
+    void (async () => {
+      if (v.trim().length < 2) return;
+      const cloudStates = await fetchUserStatesFromCloud();
+      if (!cloudStates) return;
+      setStates((current) =>
+        mergeUserStates({ ...current, ...cloudStates }),
+      );
+      if (cloudStates[upper]?.password && !isPendingAccount(cloudStates[upper].password)) {
+        setAuthTab("login");
+      }
+    })();
   };
 
   const enterAsUser = (memberName: string) => {
@@ -327,11 +339,13 @@ export default function App() {
     }
 
     let existingPass = states[cleanName]?.password;
+    let cloudMemberExists = false;
     if (authTab === "login") {
       const cloudStates = await fetchUserStatesFromCloud();
       if (cloudStates) {
         setStates((current) => mergeUserStates({ ...current, ...cloudStates }));
         existingPass = cloudStates[cleanName]?.password ?? existingPass;
+        cloudMemberExists = Boolean(cloudStates[cleanName]);
       }
     }
 
@@ -349,7 +363,7 @@ export default function App() {
       void upsertUserStateToCloud(cleanName, nextState);
       showToast("Registration sent — wait for admin approval.");
     } else {
-      if (!allMembers.includes(cleanName)) {
+      if (!allMembers.includes(cleanName) && !cloudMemberExists) {
         setCodeError(true);
         showToast("Name not found — tap 'Register Yapper' to join!");
         return;
@@ -432,6 +446,27 @@ export default function App() {
     window.history.replaceState({}, "", "/");
     setScreen("welcome");
     showToast("Everything has been reset.");
+  };
+
+  const mergeAccounts = async () => {
+    const confirmed = window.confirm(
+      "Merge duplicate and typo names into one account?\n\nExisting letters and progress will be preserved.",
+    );
+    if (!confirmed) return;
+
+    const merged = await mergeDuplicateAccountsInCloud();
+    if (!merged) {
+      showToast("Account merge failed.");
+      return;
+    }
+
+    const [cloudNotes, cloudStates] = await Promise.all([
+      fetchNotesFromCloud(),
+      fetchUserStatesFromCloud(),
+    ]);
+    if (cloudNotes) setNotes(cloudNotes);
+    if (cloudStates) setStates(cloudStates);
+    showToast("Duplicate accounts merged.");
   };
 
   const reviewNote = (id: string, status: "approved" | "rejected") => {
@@ -1050,6 +1085,13 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink">Admin</h1>
                 <span className="flex-1" />
+                <button
+                  type="button"
+                  onClick={() => void mergeAccounts()}
+                  className="flex items-center gap-1.5 rounded-xl border border-line bg-white/70 px-3.5 py-2.5 text-xs font-bold text-ink transition hover:border-accent/40"
+                >
+                  Merge Accounts
+                </button>
                 <button
                   type="button"
                   onClick={() => void resetEverything()}

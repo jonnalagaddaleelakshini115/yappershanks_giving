@@ -12,6 +12,7 @@ export function normalizeName(name: string): string {
     "CHANDRIKA PRIYA [CHAOTIC CUTIE]": "CHANDRIKA PRIYA",
     "SANTHOSHI": "UNIVERSAL AKKA(SANTHOSHI)",
     "SANTHOSHINI": "UNIVERSAL AKKA(SANTHOSHI)",
+    "UNIVERSAL AKKA(SANTOSHI)": "UNIVERSAL AKKA(SANTHOSHI)",
     "CHILDCHAPTHII": "CHILDCHAPATI",
     "YASHASWINI [CO-ADMIN]": "YASHASWINI",
     "UNIVERSAL AKKA(SANTHOSHI)": "UNIVERSAL AKKA(SANTHOSHI)",
@@ -208,5 +209,86 @@ export async function clearAllAppDataFromCloud(): Promise<boolean> {
     );
     return false;
   }
+  return true;
+}
+
+export async function mergeDuplicateAccountsInCloud(): Promise<boolean> {
+  const [statesResult, notesResult] = await Promise.all([
+    supabase
+      .from("user_states")
+      .select("user_name, sent_count, sent_to_list, read_ids, password"),
+    supabase
+      .from("notes")
+      .select("id, recipient_name, sender_name, message, created_at, stamp, wax, status"),
+  ]);
+
+  if (statesResult.error || notesResult.error) {
+    console.warn(
+      "mergeDuplicateAccountsInCloud failed:",
+      statesResult.error?.message,
+      notesResult.error?.message,
+    );
+    return false;
+  }
+
+  const mergedStates: Record<string, UserState> = {};
+  for (const row of statesResult.data ?? []) {
+    const name = normalizeName(row.user_name);
+    const state: UserState = {
+      sentCount: row.sent_count ?? 0,
+      sentToList: Array.isArray(row.sent_to_list) ? row.sent_to_list : [],
+      readIds: Array.isArray(row.read_ids) ? row.read_ids : [],
+      password: row.password ?? null,
+    };
+    const previous = mergedStates[name] ?? emptyUserState();
+    const previousPassword = previous.password;
+    const nextPassword =
+      previousPassword &&
+      previousPassword !== "__removed__" &&
+      !previousPassword.startsWith("pending:")
+        ? previousPassword
+        : state.password &&
+            state.password !== "__removed__" &&
+            !state.password.startsWith("pending:")
+          ? state.password
+          : previousPassword ?? state.password;
+
+    mergedStates[name] = {
+      sentCount: previous.sentCount + state.sentCount,
+      sentToList: Array.from(new Set([...previous.sentToList, ...state.sentToList].map(normalizeName))),
+      readIds: Array.from(new Set([...previous.readIds, ...state.readIds])), 
+      password: nextPassword,
+    };
+  }
+
+  for (const [name, state] of Object.entries(mergedStates)) {
+    await upsertUserStateToCloud(name, state);
+  }
+
+  for (const row of statesResult.data ?? []) {
+    const rawName = row.user_name;
+    const canonicalName = normalizeName(rawName);
+    if (rawName !== canonicalName) {
+      await deleteUserStateFromCloud(rawName);
+    }
+  }
+
+  for (const row of notesResult.data ?? []) {
+    const recipientName = normalizeName(row.recipient_name);
+    if (recipientName !== row.recipient_name) {
+      const { error } = await supabase.from("notes").upsert({
+        id: row.id,
+        recipient_name: recipientName,
+        sender_name: row.sender_name ?? null,
+        message: row.message,
+        created_at: row.created_at,
+        stamp: row.stamp ?? 0,
+        wax: row.wax ?? 0,
+        status: row.status ?? "pending",
+      });
+      if (error) console.warn("mergeDuplicateAccountsInCloud note update failed:", error.message);
+    }
+  }
+
   return true;
 }
