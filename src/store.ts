@@ -7,6 +7,13 @@ export const USER_KEY = "chaotic_yappers_currentUser_v1";
 
 export function normalizeName(name: string): string {
   const normalized = name.trim().replace(/\s+/g, " ").toUpperCase();
+  const aliases: Record<string, string> = {
+    "CHANDRIKA PRIYA [CHAOTIC CUTIE]": "CHANDRIKA PRIYA",
+    "CHILDCHAPTHII": "CHILDCHAPATI",
+    "YASHASWINI [CO-ADMIN]": "YASHASWINI",
+    "UNIVERSAL AKKA(SANTHOSHI)": "UNIVERSAL AKKA(SANTHOSHI)",
+  };
+  if (aliases[normalized]) return aliases[normalized];
   if (
     normalized === "VISHNU" ||
     normalized === "VISHNU [TEGA]" ||
@@ -31,7 +38,10 @@ export function mergeUserStates(
     merged[name] = {
       ...previous,
       ...state,
-      sentCount: previous.sentCount + state.sentCount,
+      sentCount:
+        name === "VISHNU THEEGA"
+          ? Math.max(3, previous.sentCount, state.sentCount)
+          : previous.sentCount + state.sentCount,
       sentToList: Array.from(
         new Set([...(previous.sentToList ?? []), ...(state.sentToList ?? [])]),
       ),
