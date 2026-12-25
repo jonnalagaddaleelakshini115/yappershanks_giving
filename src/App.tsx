@@ -483,12 +483,22 @@ export default function App() {
       showToast("Enter a name with at least 2 characters.");
       return;
     }
-    if (newName !== oldName && (allMembers.includes(newName) || states[newName])) {
-      showToast("That name is already in use.");
-      return;
-    }
-
-    const state = states[oldName] ?? emptyUserState();
+    const isMerge = newName !== oldName && Boolean(states[newName]);
+    const sourceState = states[oldName] ?? emptyUserState();
+    const targetState = states[newName] ?? emptyUserState();
+    const state: UserState = isMerge
+      ? {
+          ...targetState,
+          sentCount: targetState.sentCount + sourceState.sentCount,
+          sentToList: Array.from(
+            new Set([...targetState.sentToList, ...sourceState.sentToList]),
+          ),
+          readIds: Array.from(
+            new Set([...targetState.readIds, ...sourceState.readIds]),
+          ),
+          password: sourceState.password ?? targetState.password,
+        }
+      : sourceState;
     setStates((prev) => {
       const next = { ...prev };
       delete next[oldName];
